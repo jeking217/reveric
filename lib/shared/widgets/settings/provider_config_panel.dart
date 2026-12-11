@@ -1249,6 +1249,47 @@ Future<List<String>> fetchProviderModels(
   }
 }
 
+/// 一次模型发现的完整结果。
+///
+/// FreeVideo 引擎里安装的图片模型可能多于 Agent 契约允许指定的模型：
+/// 契约之外的模型单列在 [contractBlocked]，界面据此说明「只能在 FreeVideo
+/// 页面使用」，避免看起来像「已安装却取不到」。
+class ProviderModelListing {
+  const ProviderModelListing(this.models, {this.contractBlocked = const []});
+
+  final List<String> models;
+  final List<String> contractBlocked;
+}
+
+@visibleForTesting
+Future<ProviderModelListing> fetchProviderModelListing(
+  AiProvider config, {
+  AiModelKind kind = AiModelKind.chat,
+  MediaCatalogCache? cache,
+}) async {
+  if (config.typeEnum == AiProviderType.freevideo &&
+      kind == AiModelKind.image) {
+    final client = config.createProxyClient() ?? http.Client();
+    try {
+      final agent = FreeVideoAgentClient(
+        httpClient: client,
+        endpoint: Uri.parse(config.effectiveBaseUrl),
+        token: config.effectiveApiKey,
+      );
+      final discovery = await agent.discoverImageModels();
+      return ProviderModelListing(
+        discovery.models,
+        contractBlocked: discovery.blocked,
+      );
+    } finally {
+      client.close();
+    }
+  }
+  return ProviderModelListing(
+    await fetchProviderModels(config, kind: kind, cache: cache),
+  );
+}
+
 class ProviderModelsDialogContent extends ConsumerStatefulWidget {
   final AiProvider config;
   final AiModelKind kind;
@@ -1278,6 +1319,7 @@ class _ProviderModelsDialogContentState
   bool _isLoading = true;
   ({String key, int? statusCode, String? detail})? _error;
   List<String> _models = [];
+  List<String> _contractBlocked = const [];
   Set<String> _selected = {};
   String _filterQuery = '';
 
@@ -1291,25 +1333,27 @@ class _ProviderModelsDialogContentState
     setState(() {
       _isLoading = true;
       _error = null;
+      _contractBlocked = const [];
     });
     try {
-      final models = widget.loadModels == null
-          ? await fetchProviderModels(
+      final listing = widget.loadModels == null
+          ? await fetchProviderModelListing(
               widget.config,
               kind: widget.kind,
               cache: MediaCatalogCache(
                 ref.read(appSettingsDatabaseProvider).cacheRecordDao,
               ),
             )
-          : await widget.loadModels!();
+          : ProviderModelListing(await widget.loadModels!());
 
       if (!mounted) {
         return;
       }
       setState(() {
         _isLoading = false;
-        _models = models;
-        _selected = models
+        _models = listing.models;
+        _contractBlocked = listing.contractBlocked;
+        _selected = listing.models
             .where((m) => widget.existingModels.contains(m))
             .toSet();
       });
@@ -1438,17 +1482,41 @@ class _ProviderModelsDialogContentState
       );
     }
 
+    // 已安装但 Agent 契约不允许指定的模型：说明原因，不静默丢弃。
+    final blockedNote = _contractBlocked.isEmpty
+        ? null
+        : Text(
+            context.t(
+              LocaleKeys.providerFreeVideoModelContractBlocked,
+              namedArgs: {'models': _contractBlocked.join(', ')},
+            ),
+            style: typo.uiSmall.copyWith(color: colors.textMuted),
+          );
+
     if (_models.isEmpty) {
       return Center(
-        child: Text(
-          context.t(
-            widget.config.typeEnum != AiProviderType.freevideo
-                ? LocaleKeys.providerFetchModelsEmpty
-                : widget.kind == AiModelKind.image
-                ? LocaleKeys.providerFreeVideoNoImageModels
-                : LocaleKeys.providerFreeVideoNoVideoModel,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: RevericSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.t(
+                  widget.config.typeEnum != AiProviderType.freevideo
+                      ? LocaleKeys.providerFetchModelsEmpty
+                      : widget.kind == AiModelKind.image
+                      ? LocaleKeys.providerFreeVideoNoImageModels
+                      : LocaleKeys.providerFreeVideoNoVideoModel,
+                ),
+                textAlign: TextAlign.center,
+                style: typo.ui.copyWith(color: colors.textMuted),
+              ),
+              if (blockedNote != null) ...[
+                const SizedBox(height: RevericSpacing.sm),
+                blockedNote,
+              ],
+            ],
           ),
-          style: typo.ui.copyWith(color: colors.textMuted),
         ),
       );
     }
@@ -1459,6 +1527,10 @@ class _ProviderModelsDialogContentState
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (blockedNote != null) ...[
+          blockedNote,
+          const SizedBox(height: RevericSpacing.sm),
+        ],
         RevericDebouncedSearchField(
           hint: context.t(LocaleKeys.providerFetchModelsSearchHint),
           onDebouncedChanged: (query) {

@@ -22,7 +22,10 @@ class FreeVideoAgentClient {
 
   static const _prefix = '/freevideo/agent/v1';
   static const _timeout = Duration(seconds: 30);
-  static const _supportedImageModels = {
+
+  /// /schema 读不到时的兜底：方案确认过的两个 Agent 图片模型。
+  /// 正常路径按契约枚举发现，FreeVideo 开放新模型后这里不用改。
+  static const _fallbackImageModels = {
     'minimax-h3-image',
     'qwen-image-2.1-turbo',
   };
@@ -66,17 +69,47 @@ class FreeVideoAgentClient {
     if (!kinds.containsKey('image')) {
       return [];
     }
-    return _readyImageModels();
+    return (await discoverImageModels()).models;
   }
 
-  /// 已安装并加载完成的图片模型。
+  /// 图片模型发现：本机就绪的模型与 Agent 契约的交集。
   ///
-  /// Agent 契约只声明图片能力（/capabilities 的 kinds.image），不列出模型；
+  /// 引擎状态会列出本机安装的全部图片模型（当前为 MiniMax H3 Image、
+  /// Qwen-Image 2.1 与 MOSS-Image），但 Agent 只接受 /schema 里 image.model
+  /// 枚举给出的 ID（freevideo_engine/agent/schema.py 的 image()）。
+  /// 契约之外的模型提交会被 Agent 以 invalid_request 拒绝，
+  /// 因此单列为 [FreeVideoImageModelDiscovery.blocked] 交界面说明：
+  /// 既不混进可选项，也不静默丢弃。
+  Future<FreeVideoImageModelDiscovery> discoverImageModels() async {
+    final rows = await _imageModelRows();
+    final allowed = await _contractImageModels();
+    final models = <String>[];
+    final blocked = <String>[];
+    for (final row in rows) {
+      final id = row['id'] as String;
+      if (allowed.contains(id)) {
+        models.add(id);
+      } else {
+        blocked.add(_imageModelLabel(row));
+      }
+    }
+    return FreeVideoImageModelDiscovery(models: models, blocked: blocked);
+  }
+
+  static String _imageModelLabel(Map<String, dynamic> row) {
+    final label = row['label'];
+    return label is String && label.trim().isNotEmpty
+        ? label.trim()
+        : row['id'] as String;
+  }
+
+  /// 已安装并加载完成的图片模型行。
+  ///
   /// 图片包状态由引擎的只读页面路由 /freevideo/image-gen 提供
-  /// （freevideo_engine/image_gen/service.py 的 info）。该路由不在 Agent 鉴权范围内，
-  /// 所以请求不带令牌：Agent 令牌只发往 /freevideo/agent/v1 前缀下的接口。
-  /// Agent 契约一旦暴露模型清单，这里应改为读取契约字段。
-  Future<List<String>> _readyImageModels() async {
+  /// （freevideo_engine/image_gen/service.py 的 info）。该路由不在 Agent
+  /// 鉴权范围内，所以请求不带令牌：Agent 令牌只发往 /freevideo/agent/v1
+  /// 前缀下的接口。
+  Future<List<Map<String, dynamic>>> _imageModelRows() async {
     final Map<String, dynamic> status;
     try {
       status = await _json(
@@ -99,11 +132,42 @@ class FreeVideoAgentClient {
     return [
       for (final model in models)
         if (model is Map<String, dynamic> &&
+            model['id'] is String &&
             model['ready'] == true &&
-            model['available'] == true &&
-            _supportedImageModels.contains(model['id']))
-          model['id'] as String,
+            model['available'] == true)
+          model,
     ];
+  }
+
+  /// Agent 契约允许的图片模型 ID：/schema 的 job.$defs.image.properties.model.enum。
+  Future<Set<String>> _contractImageModels() async {
+    final Map<String, dynamic> schema;
+    try {
+      schema = await get('/schema');
+    } on FreeVideoAgentException catch (error) {
+      if (error.statusCode == 401 || error.statusCode == 403) {
+        rethrow;
+      }
+      return _fallbackImageModels;
+    } on FormatException {
+      return _fallbackImageModels;
+    }
+    final job = schema['job'];
+    final defs = job is Map<String, dynamic> ? job[r'$defs'] : null;
+    final image = defs is Map<String, dynamic> ? defs['image'] : null;
+    final properties = image is Map<String, dynamic>
+        ? image['properties']
+        : null;
+    final model = properties is Map<String, dynamic>
+        ? properties['model']
+        : null;
+    final values = model is Map<String, dynamic> ? model['enum'] : null;
+    final ids = <String>{
+      if (values is List)
+        for (final value in values)
+          if (value is String && value.trim().isNotEmpty) value.trim(),
+    };
+    return ids.isEmpty ? _fallbackImageModels : ids;
   }
 
   Future<Map<String, dynamic>> post(
@@ -296,4 +360,19 @@ class FreeVideoAgentException implements Exception {
 
   @override
   String toString() => 'FreeVideo Agent HTTP $statusCode';
+}
+
+/// 图片模型发现结果。
+class FreeVideoImageModelDiscovery {
+  const FreeVideoImageModelDiscovery({
+    required this.models,
+    required this.blocked,
+  });
+
+  /// Agent 契约允许指定、且本机已就绪的模型 ID，可直接写入模型列表。
+  final List<String> models;
+
+  /// 本机已就绪、但 Agent 契约不允许指定的模型展示名。
+  /// 这些模型只能在 FreeVideo 页面生成，配置页据此说明原因。
+  final List<String> blocked;
 }

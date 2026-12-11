@@ -4209,6 +4209,8 @@ abstract final class LocaleKeys {
       'provider.freevideo_model_id_help';
   static const providerFreeVideoImageModelsHint =
       'provider.freevideo_image_models_hint';
+  static const providerFreeVideoModelContractBlocked =
+      'provider.freevideo_model_contract_blocked';
   static const providerFetchModelsNeedsKey = 'provider.fetch_models_needs_key';
   static const providerDescriptionFreeVideo = 'provider.description_freevideo';
   static const providerDescriptionPurefoxMedia =

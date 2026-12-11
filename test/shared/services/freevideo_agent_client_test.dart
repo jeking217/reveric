@@ -216,19 +216,86 @@ void main() {
       authenticated[request.url.path] = request.headers.containsKey(
         'authorization',
       );
-      if (request.url.path == '/freevideo/agent/v1') {
+      switch (request.url.path) {
+        case '/freevideo/agent/v1':
+          return http.Response(
+            '{"ready":false,"kinds":{"image":"Image","generate":"Video"}}',
+            200,
+          );
+        case '/freevideo/agent/v1/schema':
+          return http.Response(
+            _imageContract(['minimax-h3-image', 'qwen-image-2.1-turbo']),
+            200,
+          );
+        default:
+          expect(request.url.path, '/freevideo/image-gen');
+          return http.Response(
+            jsonEncode({
+              'models': [
+                {'id': 'minimax-h3-image', 'ready': true, 'available': true},
+                {
+                  'id': 'qwen-image-2.1-turbo',
+                  'ready': false,
+                  'available': true,
+                },
+                {
+                  'id': 'moss-image-sft',
+                  'label': 'MOSS-Image',
+                  'ready': true,
+                  'available': true,
+                },
+              ],
+            }),
+            200,
+          );
+      }
+    });
+    final agent = FreeVideoAgentClient(
+      httpClient: transport,
+      endpoint: Uri.parse('http://127.0.0.1:8188'),
+      token: 'configured-token',
+    );
+    expect(await agent.discoverModels(video: true), isEmpty);
+    expect(await agent.discoverModels(video: false), ['minimax-h3-image']);
+    // 已安装但不在 Agent 契约里的模型单独报告，不混进可选项。
+    final discovery = await agent.discoverImageModels();
+    expect(discovery.models, ['minimax-h3-image']);
+    expect(discovery.blocked, ['MOSS-Image']);
+    expect(requests, [
+      '/freevideo/agent/v1',
+      '/freevideo/agent/v1',
+      '/freevideo/image-gen',
+      '/freevideo/agent/v1/schema',
+      '/freevideo/image-gen',
+      '/freevideo/agent/v1/schema',
+    ]);
+    // 令牌只发往 Agent 前缀；页面只读路由不带凭据。
+    expect(authenticated['/freevideo/agent/v1'], isTrue);
+    expect(authenticated['/freevideo/agent/v1/schema'], isTrue);
+    expect(authenticated['/freevideo/image-gen'], isFalse);
+  });
+
+  test('follows the image model enum the Agent contract publishes', () async {
+    final transport = MockClient((request) async {
+      if (request.url.path == '/freevideo/agent/v1/schema') {
         return http.Response(
-          '{"ready":false,"kinds":{"image":"Image","generate":"Video"}}',
+          _imageContract([
+            'minimax-h3-image',
+            'qwen-image-2.1-turbo',
+            'moss-image-sft',
+          ]),
           200,
         );
       }
-      expect(request.url.path, '/freevideo/image-gen');
       return http.Response(
         jsonEncode({
           'models': [
-            {'id': 'minimax-h3-image', 'ready': true, 'available': true},
-            {'id': 'qwen-image-2.1-turbo', 'ready': false, 'available': true},
-            {'id': 'not-an-agent-model', 'ready': true, 'available': true},
+            {
+              'id': 'moss-image-sft',
+              'label': 'MOSS-Image',
+              'ready': true,
+              'available': true,
+            },
           ],
         }),
         200,
@@ -239,17 +306,44 @@ void main() {
       endpoint: Uri.parse('http://127.0.0.1:8188'),
       token: 'configured-token',
     );
-    expect(await agent.discoverModels(video: true), isEmpty);
-    expect(await agent.discoverModels(video: false), ['minimax-h3-image']);
-    expect(requests, [
-      '/freevideo/agent/v1',
-      '/freevideo/agent/v1',
-      '/freevideo/image-gen',
-    ]);
-    // 令牌只发往 Agent 前缀；页面只读路由不带凭据。
-    expect(authenticated['/freevideo/agent/v1'], isTrue);
-    expect(authenticated['/freevideo/image-gen'], isFalse);
+    final discovery = await agent.discoverImageModels();
+    // 契约一旦开放 MOSS，无需改代码就会出现在可选项里。
+    expect(discovery.models, ['moss-image-sft']);
+    expect(discovery.blocked, isEmpty);
   });
+
+  test(
+    'falls back to the known image models when the schema route is absent',
+    () async {
+      final transport = MockClient((request) async {
+        if (request.url.path == '/freevideo/agent/v1/schema') {
+          return http.Response('{"error":"not_found"}', 404);
+        }
+        return http.Response(
+          jsonEncode({
+            'models': [
+              {'id': 'qwen-image-2.1-turbo', 'ready': true, 'available': true},
+              {
+                'id': 'moss-image-sft',
+                'label': 'MOSS-Image',
+                'ready': true,
+                'available': true,
+              },
+            ],
+          }),
+          200,
+        );
+      });
+      final agent = FreeVideoAgentClient(
+        httpClient: transport,
+        endpoint: Uri.parse('http://127.0.0.1:8188'),
+        token: 'configured-token',
+      );
+      final discovery = await agent.discoverImageModels();
+      expect(discovery.models, ['qwen-image-2.1-turbo']);
+      expect(discovery.blocked, ['MOSS-Image']);
+    },
+  );
 
   test('treats an unavailable image status route as no ready model', () async {
     final transport = MockClient((request) async {
@@ -266,3 +360,16 @@ void main() {
     expect(await agent.discoverModels(video: false), isEmpty);
   });
 }
+
+/// /schema 中图片模型发现依赖的部分：job.$defs.image.properties.model.enum。
+String _imageContract(List<String> models) => jsonEncode({
+  'job': {
+    r'$defs': {
+      'image': {
+        'properties': {
+          'model': {'enum': models},
+        },
+      },
+    },
+  },
+});
