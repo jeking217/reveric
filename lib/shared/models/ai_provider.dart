@@ -405,6 +405,10 @@ const mimoTokenPlanBaseUrls = <String>[
   'https://token-plan-ams.xiaomimimo.com/v1',
 ];
 
+/// FreeVideo 的部署地址由用户填写；同机安装默认监听 8188。
+/// 只作为输入提示，不写入配置，避免把用户的自定义地址替换成回环地址。
+const freeVideoDefaultBaseUrl = 'http://127.0.0.1:8188';
+
 String aiProviderFixedBaseUrl(AiProviderType type) => switch (type) {
   AiProviderType.mimo => mimoDefaultBaseUrl,
   AiProviderType.qwen_token_plan =>

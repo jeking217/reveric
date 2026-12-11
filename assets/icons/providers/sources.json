@@ -110,5 +110,10 @@
     "page": "https://img.purefox.org",
     "source": "https://img.purefox.org/purefox_1_eye_192.png",
     "file": "purefox_media.png"
+  },
+  "freevideo": {
+    "page": "https://github.com/jeking217/FreeVideo",
+    "source": "FreeVideo installation app icon (freevideo_engine/assets/icon.png, 512 × 512)",
+    "file": "freevideo.png"
   }
 }

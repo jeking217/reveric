@@ -22,6 +22,10 @@ class FreeVideoAgentClient {
 
   static const _prefix = '/freevideo/agent/v1';
   static const _timeout = Duration(seconds: 30);
+  static const _supportedImageModels = {
+    'minimax-h3-image',
+    'qwen-image-2.1-turbo',
+  };
 
   final http.Client httpClient;
   final Uri _origin;
@@ -62,20 +66,42 @@ class FreeVideoAgentClient {
     if (!kinds.containsKey('image')) {
       return [];
     }
-    final status = await _json(
-      http.Request('GET', _origin.replace(path: '/freevideo/image-gen')),
-    );
+    return _readyImageModels();
+  }
+
+  /// 已安装并加载完成的图片模型。
+  ///
+  /// Agent 契约只声明图片能力（/capabilities 的 kinds.image），不列出模型；
+  /// 图片包状态由引擎的只读页面路由 /freevideo/image-gen 提供
+  /// （freevideo_engine/image_gen/service.py 的 info）。该路由不在 Agent 鉴权范围内，
+  /// 所以请求不带令牌：Agent 令牌只发往 /freevideo/agent/v1 前缀下的接口。
+  /// Agent 契约一旦暴露模型清单，这里应改为读取契约字段。
+  Future<List<String>> _readyImageModels() async {
+    final Map<String, dynamic> status;
+    try {
+      status = await _json(
+        http.Request('GET', _origin.replace(path: '/freevideo/image-gen')),
+        authenticated: false,
+      );
+    } on FreeVideoAgentException catch (error) {
+      // 401/403 仍需提示令牌问题；其余状态表示图片包未安装、不可读，
+      // 或该只读路由在当前构建中不存在：都按「没有可用图片模型」处理，
+      // 由界面提示安装模型或重新检测。
+      if (error.statusCode == 401 || error.statusCode == 403) {
+        rethrow;
+      }
+      return const [];
+    }
     final models = status['models'];
     if (models is! List) {
       throw const FormatException('Missing FreeVideo image model status');
     }
-    const supported = {'minimax-h3-image', 'qwen-image-2.1-turbo'};
     return [
       for (final model in models)
         if (model is Map<String, dynamic> &&
             model['ready'] == true &&
             model['available'] == true &&
-            supported.contains(model['id']))
+            _supportedImageModels.contains(model['id']))
           model['id'] as String,
     ];
   }
@@ -241,9 +267,13 @@ class FreeVideoAgentClient {
   Future<Map<String, dynamic>> _json(
     http.BaseRequest request, {
     Duration timeout = _timeout,
+    // 页面只读路由不接受 Agent 令牌，令牌只发往 Agent 前缀下的接口。
+    bool authenticated = true,
   }) async {
     request.followRedirects = false;
-    request.headers['Authorization'] = 'Bearer $_token';
+    if (authenticated) {
+      request.headers['Authorization'] = 'Bearer $_token';
+    }
     request.headers['X-FreeVideo-Client'] = 'reveric';
     final response = await http.Response.fromStream(
       await httpClient.send(request).timeout(timeout),

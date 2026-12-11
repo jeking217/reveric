@@ -70,6 +70,8 @@ const providerLogoAssets = <String, String>{
   'compshare': 'assets/icons/providers/compshare.png',
   'purefox': 'assets/icons/providers/purefox.png',
   'purefox_media': 'assets/icons/providers/purefox_media.png',
+  // FreeVideo 是本地部署的生成服务，没有注册页，图标取自其安装包。
+  'freevideo': 'assets/icons/providers/freevideo.png',
 };
 
 String? providerLogoAsset(String type) =>

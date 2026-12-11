@@ -446,7 +446,10 @@ class ProviderConfigForm extends HookWidget {
                     final suggested = _baseUrlWithoutEndpoint(value.text);
                     return RevericTextField(
                       label: context.t(LocaleKeys.settingsAiBaseUrl),
-                      hintText: config.isBuiltin
+                      // FreeVideo 是本地部署的服务，提示同机默认地址而不是通用示例。
+                      hintText: isFreeVideo
+                          ? freeVideoDefaultBaseUrl
+                          : config.isBuiltin
                           ? (builtinBaseUrl ?? '')
                           : 'https://api.example.com/v1',
                       controller: baseUrlController,

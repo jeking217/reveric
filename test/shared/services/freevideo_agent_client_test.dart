@@ -210,8 +210,12 @@ void main() {
 
   test('discovers installed images independently of video readiness', () async {
     final requests = <String>[];
+    final authenticated = <String, bool>{};
     final transport = MockClient((request) async {
       requests.add(request.url.path);
+      authenticated[request.url.path] = request.headers.containsKey(
+        'authorization',
+      );
       if (request.url.path == '/freevideo/agent/v1') {
         return http.Response(
           '{"ready":false,"kinds":{"image":"Image","generate":"Video"}}',
@@ -242,5 +246,23 @@ void main() {
       '/freevideo/agent/v1',
       '/freevideo/image-gen',
     ]);
+    // 令牌只发往 Agent 前缀；页面只读路由不带凭据。
+    expect(authenticated['/freevideo/agent/v1'], isTrue);
+    expect(authenticated['/freevideo/image-gen'], isFalse);
+  });
+
+  test('treats an unavailable image status route as no ready model', () async {
+    final transport = MockClient((request) async {
+      if (request.url.path == '/freevideo/agent/v1') {
+        return http.Response('{"ready":true,"kinds":{"image":"Image"}}', 200);
+      }
+      return http.Response('{"error":"setup_required"}', 404);
+    });
+    final agent = FreeVideoAgentClient(
+      httpClient: transport,
+      endpoint: Uri.parse('http://127.0.0.1:8188'),
+      token: 'configured-token',
+    );
+    expect(await agent.discoverModels(video: false), isEmpty);
   });
 }
