@@ -58,6 +58,7 @@ import '../trace_reporter_service.dart'
 import 'reference_storage_service.dart';
 import '../../../models/video/capabilities.dart';
 import 'wan.dart';
+import 'freevideo.dart';
 
 final _log = AppLogger.forModule('VideoTasks');
 
@@ -767,9 +768,15 @@ class VideoTaskService {
       }
       if (task.status == GenerationTaskStatus.submitting &&
           task.providerTaskId == null) {
+        if (await _recoverFreeVideoSubmission(task)) {
+          continue;
+        }
         await _status(
           task,
-          GenerationTaskStatus.submission_unknown,
+          task.providerType == AiProviderType.freevideo.name &&
+                  task.providerState?['freeVideoSubmission'] == true
+              ? GenerationTaskStatus.action_required
+              : GenerationTaskStatus.submission_unknown,
           error: 'submission_unknown',
         );
       } else if ((task.status == GenerationTaskStatus.saving ||
@@ -793,6 +800,60 @@ class VideoTaskService {
     }
     _started = true;
     await refreshDue();
+  }
+
+  Future<bool> _recoverFreeVideoSubmission(GenerationTask task) async {
+    final snapshot = task.providerState;
+    if (!_online ||
+        task.providerType != AiProviderType.freevideo.name ||
+        task.cancelRequestedAt != null ||
+        snapshot?['freeVideoSubmission'] != true) {
+      return false;
+    }
+    http.Client? transport;
+    try {
+      final provider = await _provider(task);
+      transport = providerTransport(provider);
+      _clients.add(transport);
+      final client = _client(
+        provider,
+        transport,
+        task.id,
+        AgentCancellationController().token,
+      );
+      if (client is! FreeVideoVideoClient) {
+        return false;
+      }
+      final receipt = await client.replay(snapshot!);
+      await recordSubmission(task.id, receipt);
+      return true;
+    } catch (error, stack) {
+      _logFailure(task.id, 'recover FreeVideo submission', error, stack);
+      return false;
+    } finally {
+      if (transport != null) {
+        _clients.remove(transport);
+        transport.close();
+      }
+    }
+  }
+
+  Future<void> _recordFreeVideoSnapshot(
+    String id,
+    Map<String, dynamic> snapshot,
+  ) async {
+    final saved = await database.transaction(() async {
+      final task = await _task(id);
+      if (task.cancelRequestedAt != null || _disposed) {
+        return false;
+      }
+      return database.generationTaskDao.transition(id, {
+        GenerationTaskStatus.submitting,
+      }, GenerationTasksCompanion(providerState: Value(snapshot)));
+    });
+    if (!saved) {
+      throw const VideoException(VideoErrorCode.submission_unknown);
+    }
   }
 
   void setOnline(bool online) {
@@ -888,9 +949,11 @@ class VideoTaskService {
           'modelId': task.modelId,
         };
       }
-      final result = await client.query(
-        ProviderQueryInput(task.providerTaskId!, state: queryState),
-      );
+      final query = ProviderQueryInput(task.providerTaskId!, state: queryState);
+      if (client is FreeVideoVideoClient && task.cancelRequestedAt != null) {
+        await client.cancelRemote(query);
+      }
+      final result = await client.query(query);
       if (_disposed) {
         return;
       }
@@ -1027,7 +1090,7 @@ class VideoTaskService {
       }
       final location = response.headers['location'];
       await response.stream.drain<void>();
-      if (location == null) {
+      if (location == null || headers.containsKey('X-FreeVideo-Client')) {
         break;
       }
       target = target.resolve(location);
@@ -1268,7 +1331,22 @@ class VideoTaskService {
         return;
       }
       await _provider(task);
-      if (task.providerTaskId == null) {
+      if (task.providerTaskId == null &&
+          task.providerType == AiProviderType.freevideo.name &&
+          task.providerState?['freeVideoSubmission'] == true) {
+        if (!await _recoverFreeVideoSubmission(task)) {
+          return;
+        }
+        final recovered = await _task(id);
+        if (recovered.providerTaskId == null) {
+          return;
+        }
+        refreshAfter = await _status(
+          recovered,
+          GenerationTaskStatus.running,
+          next: now(),
+        );
+      } else if (task.providerTaskId == null) {
         // A configuration edit during POST must never turn uncertainty into a retry.
         if (task.submittedAt != null ||
             task.errorCode == 'provider_configuration_changed') {
@@ -1307,6 +1385,8 @@ class VideoTaskService {
     ) {
       // 提交请求已发出时中断只会丢失远端身份，不能撤销计费。
       if (task?.cancelRequestedAt != null &&
+          !(task?.providerType == AiProviderType.freevideo.name &&
+              task?.providerTaskId != null) &&
           task?.status != GenerationTaskStatus.submitting &&
           task?.status != GenerationTaskStatus.saving) {
         controller.cancel();
@@ -1399,6 +1479,16 @@ class VideoTaskService {
         error: 'draft_expired',
         message: message,
         detail: detail,
+      );
+      return;
+    }
+    if (task.status == GenerationTaskStatus.submitting &&
+        task.providerType == AiProviderType.freevideo.name &&
+        task.providerState?['freeVideoSubmission'] == true) {
+      await _status(
+        task,
+        GenerationTaskStatus.action_required,
+        error: 'submission_unknown',
       );
       return;
     }
@@ -1560,6 +1650,14 @@ class VideoTaskService {
         providerType: type,
         endpoint: endpoint,
         apiKey: apiKey,
+      ),
+      VideoProtocol.freevideo_video => FreeVideoVideoClient(
+        httpClient: transport,
+        providerType: type,
+        endpoint: endpoint,
+        apiKey: apiKey,
+        taskId: taskId,
+        beforeSubmit: (snapshot) => _recordFreeVideoSnapshot(taskId, snapshot),
       ),
       VideoProtocol.wan_video => WanVideoClient(
         httpClient: transport,

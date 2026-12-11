@@ -30,6 +30,9 @@ import '../../utils/short_entity_id.dart';
 import '../../utils/short_entity_id_allocator.dart';
 import '../../utils/storage_paths.dart';
 import '../ai/image.dart';
+import '../ai/freevideo_agent_client.dart';
+import '../../models/ai_provider.dart';
+import 'package:http/http.dart' as http;
 import '../ai/image/output.dart';
 import '../ai/image/staging.dart';
 import '../../models/generation/provider_result.dart';
@@ -156,6 +159,24 @@ class ImageTaskService {
           ),
         );
         continue;
+      }
+      if (row.status == GenerationTaskStatus.running &&
+          row.providerTaskId == null &&
+          row.providerState?['freeVideoSubmission'] == true) {
+        final receipt = await _recoverFreeVideoSubmission(row);
+        if (receipt == null) {
+          await database.generationTaskDao.transition(
+            row.id,
+            {row.status},
+            const GenerationTasksCompanion(
+              status: Value(GenerationTaskStatus.action_required),
+              errorCode: Value('submission_unknown'),
+            ),
+          );
+          continue;
+        }
+        await recordSubmission(row.id, receipt);
+        row = await requireRun(row.id);
       }
       if (row.status == GenerationTaskStatus.running &&
           (row.providerTaskId != null || row.imageOutputs != null)) {
@@ -373,7 +394,7 @@ class ImageTaskService {
   }
 
   Future<void> _cancel(String id) async {
-    await database.transaction(() async {
+    final task = await database.transaction(() async {
       final task = await requireRun(id);
       final retrievable =
           task.providerTaskId != null ||
@@ -399,9 +420,106 @@ class ImageTaskService {
           errorMessage: Value(tr(LocaleKeys.productionImageWaitCancelled)),
         ),
       );
+      return task;
     });
     _active[id]?.cancel();
     _recovering[id]?.cancel();
+    if (task.providerType == AiProviderType.freevideo.name &&
+        task.providerTaskId != null &&
+        !task.status.isTerminal) {
+      final provider = await database.aiProviderDao.getById(task.providerId);
+      if (provider != null && provider.type == task.providerType) {
+        final client = provider.createProxyClient() ?? http.Client();
+        try {
+          final agent = FreeVideoAgentClient(
+            httpClient: client,
+            endpoint: Uri.parse(provider.effectiveBaseUrl),
+            token: provider.effectiveApiKey,
+          );
+          final query = ProviderQueryInput(
+            task.providerTaskId!,
+            state: task.providerState,
+          );
+          await agent.cancel(query);
+          final result = await agent.query(query, video: false);
+          if (result is ProviderStopped && result.cancelled) {
+            await database.generationTaskDao.transition(
+              id,
+              {GenerationTaskStatus.action_required},
+              const GenerationTasksCompanion(
+                status: Value(GenerationTaskStatus.cancelled),
+                errorCode: Value(null),
+                errorMessage: Value(null),
+              ),
+            );
+          }
+        } catch (error, stack) {
+          _log.error(
+            'FreeVideo image cancellation failed id=$id',
+            error: error,
+            stackTrace: stack,
+          );
+        } finally {
+          client.close();
+        }
+      }
+    }
+  }
+
+  static Future<void> recordFreeVideoSnapshot(
+    AppDatabase database,
+    String id,
+    Map<String, dynamic> snapshot,
+  ) async {
+    final saved = await database.transaction(() async {
+      final task = await database.generationTaskDao.getById(id);
+      if (task == null ||
+          task.cancelRequestedAt != null ||
+          task.providerType != AiProviderType.freevideo.name) {
+        return false;
+      }
+      return database.generationTaskDao.transition(id, {
+        GenerationTaskStatus.running,
+      }, GenerationTasksCompanion(providerState: Value(snapshot)));
+    });
+    if (!saved) {
+      throw const ProviderFailure(
+        code: 'submission_unknown',
+        message: 'FreeVideo image submission was stopped',
+      );
+    }
+  }
+
+  Future<ProviderSubmitted?> _recoverFreeVideoSubmission(
+    GenerationTask task,
+  ) async {
+    if (task.providerType != AiProviderType.freevideo.name ||
+        task.cancelRequestedAt != null) {
+      return null;
+    }
+    final provider = await database.aiProviderDao.getById(task.providerId);
+    if (provider == null ||
+        !provider.enabled ||
+        provider.type != task.providerType) {
+      return null;
+    }
+    final client = provider.createProxyClient() ?? http.Client();
+    try {
+      return await FreeVideoAgentClient(
+        httpClient: client,
+        endpoint: Uri.parse(provider.effectiveBaseUrl),
+        token: provider.effectiveApiKey,
+      ).replay(task.providerState!, expectedKey: task.id);
+    } catch (error, stack) {
+      _log.error(
+        'FreeVideo image submission recovery failed id=${task.id}',
+        error: error,
+        stackTrace: stack,
+      );
+      return null;
+    } finally {
+      client.close();
+    }
   }
 
   /// Received identity/state and local cancellation have one observable database order.
@@ -730,7 +848,7 @@ class ImageTaskService {
   }
 
   Future<void> _retrySaveOutput(String id) async {
-    final task = await requireRun(id);
+    var task = await requireRun(id);
     if (task.status != GenerationTaskStatus.action_required) {
       return;
     }
@@ -743,6 +861,19 @@ class ImageTaskService {
         .first;
     if (latest.firstOrNull?.id == id) {
       await beforeSubmit(task);
+    }
+    if (task.providerTaskId == null &&
+        task.providerType == AiProviderType.freevideo.name &&
+        task.providerState?['freeVideoSubmission'] == true) {
+      final receipt = await _recoverFreeVideoSubmission(task);
+      if (receipt == null) {
+        throw const ProviderFailure(
+          code: 'submission_unknown',
+          message: 'FreeVideo submission could not be reconciled',
+        );
+      }
+      await recordSubmission(id, receipt);
+      task = await requireRun(id);
     }
     if (!_refetchable(task)) {
       await saveOutput(id);
@@ -814,6 +945,10 @@ class ImageTaskService {
     try {
       for (final (index, output) in stored.indexed) {
         if (output.url != null) {
+          // FreeVideo's stored URL omits auth. Recover it through the Agent.
+          if (task.providerType == AiProviderType.freevideo.name) {
+            continue;
+          }
           outputs.add(ProviderUrlOutput(output.url!));
         } else {
           final asset = output.assetId == null
@@ -1148,7 +1283,9 @@ class ImageTaskService {
       {task.status},
       GenerationTasksCompanion(
         status: Value(
-          submission?.requiresReconciliation != true &&
+          (task.providerType != AiProviderType.freevideo.name ||
+                      task.providerState?['freeVideoSubmission'] != true) &&
+                  submission?.requiresReconciliation != true &&
                   task.path == null &&
                   fetch == null &&
                   task.imageOutputs == null &&

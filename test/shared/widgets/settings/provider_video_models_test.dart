@@ -6,7 +6,12 @@
 //   assets/translations/en/settings.json
 //   assets/translations/zh-CN/settings.json
 
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reveric/shared/services/ai/freevideo_agent_client.dart';
+import 'package:reveric/shared/widgets/settings/provider_config_panel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -25,6 +30,92 @@ void main() {
     await EasyLocalization.ensureInitialized();
   });
   setUp(() => rootBundle.clear());
+  for (final platform in [
+    TargetPlatform.windows,
+    TargetPlatform.macOS,
+    TargetPlatform.linux,
+    TargetPlatform.android,
+  ]) {
+    testWidgets(
+      'FreeVideo settings distinguish discovery failures on $platform',
+      (tester) async {
+        final provider = aiProviderBuiltinById(
+          'openai',
+        )!.copyWith(type: 'freevideo');
+        Future<void> showDialogState(
+          AiModelKind kind,
+          Future<List<String>> Function() load,
+          String expected,
+        ) async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpAndSettle();
+          rootBundle.clear();
+          await tester.pumpWidget(
+            ProviderScope(
+              child: EasyLocalization(
+                supportedLocales: const [Locale('en')],
+                path: 'assets/translations',
+                assetLoader: const MergingAssetLoader(),
+                startLocale: const Locale('en'),
+                child: Builder(
+                  builder: (context) => MaterialApp(
+                    localizationsDelegates:
+                        context.revericLocalizationDelegates,
+                    supportedLocales: const [Locale('en')],
+                    locale: context.locale,
+                    theme: RevericThemeData.reveric.toThemeData().copyWith(
+                      platform: platform,
+                    ),
+                    home: RevericTheme(
+                      data: RevericThemeData.reveric,
+                      child: Scaffold(
+                        body: ProviderModelsDialogContent(
+                          config: provider,
+                          kind: kind,
+                          existingModels: const {},
+                          loadModels: load,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.textContaining(expected), findsOneWidget);
+        }
+
+        await showDialogState(
+          AiModelKind.video,
+          () async => throw const FreeVideoAgentException(401),
+          'FreeVideo denied access',
+        );
+        await showDialogState(
+          AiModelKind.video,
+          () async => throw TimeoutException('Service unreachable'),
+          'Could not reach FreeVideo',
+        );
+        await showDialogState(
+          AiModelKind.image,
+          () async => [],
+          'No supported image model is ready',
+        );
+        await showDialogState(
+          AiModelKind.video,
+          () async => [],
+          'The FreeVideo video pipeline is not ready',
+        );
+        await showDialogState(
+          AiModelKind.video,
+          () async => ['freevideo-video'],
+          'freevideo-video',
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
+    );
+  }
   for (final sample in [
     for (final platform in [
       TargetPlatform.windows,

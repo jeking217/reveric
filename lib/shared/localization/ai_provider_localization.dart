@@ -74,6 +74,7 @@ String localizedProviderTypeDescription(
     AiProviderType.openrouter => LocaleKeys.providerDescriptionOpenrouter,
     AiProviderType.xai => LocaleKeys.providerDescriptionXai,
     AiProviderType.anthropic => LocaleKeys.providerDescriptionAnthropic,
+    AiProviderType.freevideo => LocaleKeys.providerDescriptionFreeVideo,
     AiProviderType.qwen => LocaleKeys.providerDescriptionQwen,
     AiProviderType.qwen_token_plan =>
       LocaleKeys.providerDescriptionQwenTokenPlan,

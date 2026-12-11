@@ -257,6 +257,7 @@
   "screenplay.production.middleFrameReference": "中间帧参考",
   "screenplay.production.middleFrameReferenceNumber": "中间帧参考 {n}",
   "screenplay.production.middleFrame": "中间帧",
+  "screenplay.production.freeVideoFrameTime": "{seconds} 秒",
   "screenplay.production.middleFrameNumber": "中间帧 {n}",
   "screenplay.production.generateMiddleFramesUnsupported": "当前模型不支持中间帧。请更换模型、切换全参考模式或移除中间帧。",
   "screenplay.production.textVideo": "文生视频",

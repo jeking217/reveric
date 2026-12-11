@@ -234,6 +234,32 @@ class VideoChannelModel {
 }
 
 final videoChannelModels = <VideoProtocol, Map<String, VideoChannelModel>>{
+  VideoProtocol.freevideo_video: {
+    'freevideo-video': VideoChannelModel(
+      catalogId: 'freevideo-video',
+      catalogEntry: VideoModelCatalogEntry(
+        capabilities: VideoModelCapabilities(
+          modes: VideoMode.generationModes,
+          resolutions: {'auto'},
+          ratios: {'1:1', '16:9', '9:16', '4:3', '3:4'},
+          durations: {for (var seconds = 2; seconds <= 60; seconds++) seconds},
+          frameRoles: const {
+            VideoInputRole.first_frame,
+            VideoInputRole.last_frame,
+            VideoInputRole.middle_frame,
+          },
+          maxMiddleFrames: 3,
+          maxReferences: 32,
+          supportsAudioOnlyReference: true,
+          references: const {
+            VideoMediaKind.image: VideoReferenceLimits(maxCount: 32),
+            VideoMediaKind.video: VideoReferenceLimits(maxCount: 32),
+            VideoMediaKind.audio: VideoReferenceLimits(maxCount: 1),
+          },
+        ),
+      ),
+    ),
+  },
   VideoProtocol.new_api_video: {
     'doubao-seedance-2-5-260628': VideoChannelModel(
       capabilities: VideoModelCapabilities(framesRequireAdaptiveRatio: true),

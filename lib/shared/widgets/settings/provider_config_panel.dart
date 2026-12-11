@@ -52,6 +52,7 @@ import 'provider_overview.dart';
 import 'provider_logo.dart';
 import '../../models/ai_provider.dart';
 import '../../services/ai/new_api.dart';
+import '../../services/ai/freevideo_agent_client.dart';
 import '../../services/ai/media_catalog_cache.dart';
 import '../../services/ai/purefox_media.dart';
 import '../../models/network_proxy.dart';
@@ -380,6 +381,7 @@ class ProviderConfigForm extends HookWidget {
     String? builtinBaseUrl,
     _SaveProviderChange saveChange,
   ) {
+    final isFreeVideo = config.typeEnum == AiProviderType.freevideo;
     final alternateBaseUrls = config.hasFixedBaseUrl
         ? aiProviderAlternateBaseUrls(config.typeEnum)
         : const <String>[];
@@ -479,8 +481,16 @@ class ProviderConfigForm extends HookWidget {
                     Expanded(
                       child: _buildTextField(
                         context: context,
-                        label: context.t(LocaleKeys.settingsAiApiKey),
-                        hint: context.t(LocaleKeys.settingsAiApiKeyHint),
+                        label: context.t(
+                          isFreeVideo
+                              ? LocaleKeys.providerFreeVideoToken
+                              : LocaleKeys.settingsAiApiKey,
+                        ),
+                        hint: context.t(
+                          isFreeVideo
+                              ? LocaleKeys.providerFreeVideoTokenHint
+                              : LocaleKeys.settingsAiApiKeyHint,
+                        ),
                         controller: apiKeyController,
                         obscureText: true,
                       ),
@@ -490,7 +500,11 @@ class ProviderConfigForm extends HookWidget {
               if (!config.isCodex && !config.hasApiKey) ...[
                 const SizedBox(height: RevericSpacing.xs),
                 Text(
-                  context.t(LocaleKeys.providerConfigNeedApiKey),
+                  context.t(
+                    isFreeVideo
+                        ? LocaleKeys.providerFreeVideoTokenRequired
+                        : LocaleKeys.providerConfigNeedApiKey,
+                  ),
                   style: typo.uiSmall.copyWith(color: colors.textMuted),
                 ),
               ],
@@ -993,6 +1007,23 @@ Future<List<String>> fetchProviderModels(
   if (kind == AiModelKind.asr && config.typeEnum != AiProviderType.openrouter) {
     return asrModelsForProvider(config.type);
   }
+  if (config.typeEnum == AiProviderType.freevideo) {
+    final client = config.createProxyClient() ?? http.Client();
+    try {
+      final agent = FreeVideoAgentClient(
+        httpClient: client,
+        endpoint: Uri.parse(config.effectiveBaseUrl),
+        token: config.effectiveApiKey,
+      );
+      return switch (kind) {
+        AiModelKind.image => await agent.discoverModels(video: false),
+        AiModelKind.video => await agent.discoverModels(video: true),
+        _ => [],
+      };
+    } finally {
+      client.close();
+    }
+  }
   if (config.typeConfig.usesNewApi) {
     return NewApiClient(config).modelIds(kind);
   }
@@ -1254,6 +1285,7 @@ class _ProviderModelsDialogContentState
           _ModelsFetchHttpException() => e.statusCode,
           CodexHttpException() => e.statusCode,
           PurefoxMediaModelsException() => e.statusCode,
+          FreeVideoAgentException() => e.statusCode,
           _ => null,
         };
         _error = (
@@ -1264,6 +1296,14 @@ class _ProviderModelsDialogContentState
               ? LocaleKeys.providerPluginModelsInvalid
               : e is CodexAuthException
               ? codexAuthErrorKey(e)
+              : widget.config.typeEnum == AiProviderType.freevideo
+              ? switch (e) {
+                  FreeVideoAgentException(statusCode: 401 || 403) =>
+                    LocaleKeys.providerFreeVideoAuthFailed,
+                  TimeoutException() ||
+                  http.ClientException() => LocaleKeys.providerFreeVideoOffline,
+                  _ => modelsFetchErrorKey(statusCode),
+                }
               : modelsFetchErrorKey(statusCode),
           statusCode: statusCode,
         );
@@ -1361,7 +1401,13 @@ class _ProviderModelsDialogContentState
     if (_models.isEmpty) {
       return Center(
         child: Text(
-          context.t(LocaleKeys.providerFetchModelsEmpty),
+          context.t(
+            widget.config.typeEnum != AiProviderType.freevideo
+                ? LocaleKeys.providerFetchModelsEmpty
+                : widget.kind == AiModelKind.image
+                ? LocaleKeys.providerFreeVideoNoImageModels
+                : LocaleKeys.providerFreeVideoNoVideoModel,
+          ),
           style: typo.ui.copyWith(color: colors.textMuted),
         ),
       );

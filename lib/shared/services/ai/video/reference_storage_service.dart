@@ -298,6 +298,16 @@ class ReferenceStorageService {
       }
       inputs = pending;
     }
+    if (provider?.type == AiProviderType.freevideo.name) {
+      if (provider!.effectiveApiKey.trim().isEmpty) {
+        throw const VideoException(
+          VideoErrorCode.authentication,
+          field: 'reference_upload',
+        );
+      }
+      return inputs.isNotEmpty &&
+          inputs.every((input) => _canInline(input, provider));
+    }
     if (provider != null && await _hasUpload(provider)) {
       return true;
     }
@@ -318,7 +328,8 @@ class ReferenceStorageService {
   }
 
   bool _canInline(VideoInput input, AiProvider provider) =>
-      (provider.type == 'compshare' ||
+      (provider.type == 'freevideo' ||
+          provider.type == 'compshare' ||
           input.role.kind != VideoMediaKind.video) &&
       input.mimeType.startsWith('${input.role.kind.name}/');
 
@@ -403,7 +414,8 @@ class ReferenceStorageService {
     }
     final pending = certified.length != inputs.length;
     final channel = pending && await _hasUpload(provider);
-    final target = pending && !channel
+    final directFile = provider.type == AiProviderType.freevideo.name;
+    final target = pending && !channel && !directFile
         ? await _storageTarget(cancellation: cancellation)
         : null;
     var encodedSize = 0;
@@ -420,7 +432,7 @@ class ReferenceStorageService {
       }
       if (channel) {
         _validateUpload(provider, input.mimeType, size);
-      } else if (target == null) {
+      } else if (target == null && !directFile) {
         if (!_canInline(input, provider)) {
           throw _storageRequired();
         }

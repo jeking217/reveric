@@ -17,6 +17,7 @@ import 'catalog.dart';
 export 'catalog.dart';
 
 enum ImageProtocol {
+  freevideo_image,
   compshare_image,
   moss_image,
   agnes_image,
@@ -119,6 +120,22 @@ const _openrouterDefaults = ImageRequestDefaults(
 
 final imageChannelModels = <ImageProtocol, Map<String, ImageChannelModel>>{
   ..._listedImageChannels,
+  ImageProtocol.freevideo_image: {
+    for (final id in [
+      'freevideo-image',
+      'minimax-h3-image',
+      'qwen-image-2.1-turbo',
+    ])
+      id: ImageChannelModel(
+        catalogId: id,
+        capabilities: const ImageModelCapabilities(
+          referenceTransport: ImageReferenceTransport.file,
+          ratios: {'1:1', '16:9', '9:16', '4:3', '3:4'},
+          maxReferences: 4,
+          unlimitedReferences: false,
+        ),
+      ),
+  },
   ImageProtocol.compshare_image: {
     'Qwen-Image-2.1': const ImageChannelModel(
       catalogId: 'Qwen-Image-2.1',

@@ -4,6 +4,7 @@
 //   lib/shared/services/ai/video/client.dart
 
 enum VideoProtocol {
+  freevideo_video,
   ark_video,
   minimax_video_v2,
   wan_video,
@@ -43,6 +44,10 @@ enum VideoInputRole {
 }
 
 enum VideoMediaKind { image, video, audio }
+
+/// FreeVideo 的中间帧按输入顺序均分到首尾帧之间，序号从 1 开始。
+double freeVideoMiddleFrameTime(int durationSeconds, int index, int count) =>
+    durationSeconds * index / (count + 1);
 
 extension VideoInputRoleKind on VideoInputRole {
   VideoMediaKind get kind => switch (this) {

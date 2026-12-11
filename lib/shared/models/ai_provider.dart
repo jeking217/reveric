@@ -51,6 +51,7 @@ enum AiProviderType {
   anthropic,
   qwen,
   qwen_token_plan,
+  freevideo,
   gemini,
   deepseek,
   moonshot,
@@ -270,6 +271,12 @@ final Map<String, AiProviderTypeConfig> aiProviderTypeConfigs = {
     imageProtocol: ImageProtocol.qwen_image,
     videoProtocol: VideoProtocol.wan_video,
     audioProtocol: AudioProtocol.qwen_tts,
+  ),
+  'freevideo': AiProviderTypeConfig(
+    displayName: 'FreeVideo',
+    modelIdSource: ModelIdSource.open,
+    imageProtocol: ImageProtocol.freevideo_image,
+    videoProtocol: VideoProtocol.freevideo_video,
   ),
   'qwen_token_plan': AiProviderTypeConfig(
     displayName: 'Qwen Token Plan',

@@ -162,6 +162,135 @@ void main() {
   }
 
   test(
+    'FreeVideo submits and registers video with no other media provider',
+    () async {
+      const model = 'freevideo-video';
+      final configured = provider.copyWith(
+        type: 'freevideo',
+        baseUrl: 'http://127.0.0.1:8188/?freevideo_lang=zh',
+        models: const [],
+        imageModels: const ['freevideo-image'],
+        videoModels: const [model],
+      );
+      await db.aiProviderDao.upsert(configured);
+      final inputs = <VideoSourceInput>[];
+      for (final role in [
+        VideoInputRole.last_frame,
+        VideoInputRole.first_frame,
+        VideoInputRole.middle_frame,
+      ]) {
+        final name = role.name;
+        final path = 'media/$name.png';
+        final file = File('${root.path}/$path')
+          ..createSync(recursive: true)
+          ..writeAsBytesSync([1, 2, 3]);
+        await db
+            .into(db.assets)
+            .insert(
+              AssetsCompanion.insert(
+                id: name,
+                type: 'image',
+                purpose: 'production_output',
+                path: Value(path),
+                deletedAt: Value(notDeletedSentinel),
+              ),
+            );
+        inputs.add(
+          VideoSourceInput(
+            file: file,
+            assetId: name,
+            role: role,
+            mimeType: 'image/png',
+          ),
+        );
+      }
+      Map<String, dynamic>? pendingReceipt;
+      Future<http.Response> respond(http.Request request) async {
+        expect(request.headers['authorization'], 'Bearer key');
+        switch (request.url.path) {
+          case '/freevideo/agent/v1/media':
+            final name = RegExp(
+              r'filename="([^"]+)"',
+            ).firstMatch(request.body)!.group(1);
+            return http.Response(jsonEncode({'file': 'agent/$name'}), 201);
+          case '/freevideo/agent/v1/plan':
+            final body = jsonDecode(request.body);
+            expect(body['kind'], 'generate');
+            expect(body['media'], {
+              'first': 'agent/first_frame.png',
+              'last': 'agent/last_frame.png',
+              'middle': [
+                {'file': 'agent/middle_frame.png', 'at': 1.0},
+              ],
+            });
+            return http.Response('{}', 200);
+          case '/freevideo/agent/v1/jobs':
+            final id = request.headers['idempotency-key']!;
+            final task = (await db.generationTaskDao.getById(id))!;
+            final snapshot = task.providerState!;
+            expect(snapshot['key'], id);
+            expect(snapshot['spec'], request.body);
+            expect(snapshot['freeVideoSubmission'], isTrue);
+            pendingReceipt = snapshot;
+            expect(request.headers['idempotency-key'], isNotEmpty);
+            return http.Response('{"job":{"id":"jtest"}}', 201);
+          case '/freevideo/agent/v1/jobs/jtest':
+            return http.Response(
+              '{"status":"succeeded","result":{"video":'
+              '{"url":"/freevideo/agent/v1/library/test/file"}}}',
+              200,
+            );
+          default:
+            fail('Unexpected Agent request ${request.url.path}');
+        }
+      }
+
+      Future<http.Response> download(http.Request request) async {
+        expect(request.url.path, '/freevideo/agent/v1/library/test/file');
+        expect(request.headers['authorization'], 'Bearer key');
+        return http.Response.bytes([1, 2, 3, 4], 200);
+      }
+
+      final tasks = make(respond: respond, download: download);
+      final id = await tasks.create(
+        providerId: configured.id,
+        novelId: 'work',
+        sourceType: 'production_clip',
+        sourceId: 'freevideo-clip',
+        request: const VideoRequest(
+          modelId: model,
+          prompt: 'A blue square rotates',
+          mode: VideoMode.first_last_frame,
+          resolution: 'auto',
+          ratio: '1:1',
+          durationSeconds: 2,
+        ),
+        inputs: inputs,
+      );
+      await tasks.submit(id, acknowledgeReferenceUpload: true);
+      // Restore the state a crash would leave after the server accepted the job.
+      await db.generationTaskDao.transition(
+        id,
+        {GenerationTaskStatus.running},
+        GenerationTasksCompanion(
+          status: const Value(GenerationTaskStatus.submitting),
+          providerTaskId: const Value(null),
+          providerState: Value(pendingReceipt),
+        ),
+      );
+      tasks.dispose();
+      final restarted = make(respond: respond, download: download);
+      await restarted.start();
+      await restarted.refresh(id);
+      final completed = (await restarted.getTask(id))!;
+      expect(completed.status, GenerationTaskStatus.completed);
+      expect(completed.resultAssetId, isNotEmpty);
+      expect(completed.providerTaskId, 'jtest');
+      expect(posts, 6);
+      expect(queries, 1);
+    },
+  );
+  test(
     'rejected video generation records use and a resumed task creates no new trace',
     () async {
       SharedPreferences.setMockInitialValues({'device_id': 'test-device'});

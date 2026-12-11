@@ -709,6 +709,8 @@ abstract final class LocaleKeys {
       'screenplay.production.middleFrameReference';
   static const productionMiddleFrameReferenceNumber =
       'screenplay.production.middleFrameReferenceNumber';
+  static const productionFreeVideoFrameTime =
+      'screenplay.production.freeVideoFrameTime';
   static const productionMiddleFrameNumber =
       'screenplay.production.middleFrameNumber';
   static const productionGenerateMiddleFramesUnsupported =
@@ -4191,6 +4193,17 @@ abstract final class LocaleKeys {
   static const providerAssetAccessKeyLabel = 'provider.asset_access_key_label';
   static const providerAssetSecretKeyLabel = 'provider.asset_secret_key_label';
   static const providerDescriptionPurefox = 'provider.description_purefox';
+  static const providerFreeVideoAuthFailed = 'provider.freevideo_auth_failed';
+  static const providerFreeVideoOffline = 'provider.freevideo_offline';
+  static const providerFreeVideoNoImageModels =
+      'provider.freevideo_no_image_models';
+  static const providerFreeVideoNoVideoModel =
+      'provider.freevideo_no_video_model';
+  static const providerFreeVideoToken = 'provider.freevideo_token';
+  static const providerFreeVideoTokenHint = 'provider.freevideo_token_hint';
+  static const providerFreeVideoTokenRequired =
+      'provider.freevideo_token_required';
+  static const providerDescriptionFreeVideo = 'provider.description_freevideo';
   static const providerDescriptionPurefoxMedia =
       'provider.description_purefox_media';
   static const providerPurefoxPromoListTagline =

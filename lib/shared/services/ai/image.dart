@@ -47,6 +47,7 @@ import 'image/openrouter.dart';
 import 'image/purefox.dart';
 import 'new_api.dart';
 import 'image/qwen.dart';
+import 'image/freevideo.dart';
 
 /// Direct entries pass complete model parameters without creating a resumable task.
 class ImageInvocationOptions {
@@ -448,6 +449,7 @@ class AiImageGenerationService {
       ImageProtocol.compshare_image => CompShareImageClient(_config),
       ImageProtocol.moss_image => MossImageClient(_config),
       ImageProtocol.agnes_image => AgnesImageClient(_config),
+      ImageProtocol.freevideo_image => FreeVideoImageClient(_config),
       ImageProtocol.qwen_image => QwenImageClient(_config),
       ImageProtocol.ark_image => ArkImageClient(_config),
       ImageProtocol.openrouter_image => OpenRouterImageClient(_config),

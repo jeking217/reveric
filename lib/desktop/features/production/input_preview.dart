@@ -36,6 +36,7 @@ class ProductionInputTile extends HookWidget {
     this.mode,
     this.supportsMiddleFrames = false,
     this.middleFrameIndex,
+    this.frameTimeSeconds,
     required this.onRole,
     required this.onMove,
     required this.onRemove,
@@ -50,6 +51,7 @@ class ProductionInputTile extends HookWidget {
   final VideoMode? mode;
   final bool supportsMiddleFrames;
   final int? middleFrameIndex;
+  final double? frameTimeSeconds;
   final ValueChanged<VideoInputRole>? onRole;
 
   /// -1 前移，1 后移；到头时为 null。
@@ -156,10 +158,18 @@ class ProductionInputTile extends HookWidget {
       );
     }
 
+    final frameTime = frameTimeSeconds;
+    final timeLabel = frameTime == null
+        ? null
+        : context.t(
+            LocaleKeys.productionFreeVideoFrameTime,
+            namedArgs: {'seconds': frameTime.toStringAsFixed(2)},
+          );
     final interactive = !readOnly || assetId != null;
     return Tooltip(
       message: [
         '$name · ${productionRole(context, input.role, mode: mode, middleFrameIndex: middleFrameIndex)}',
+        ?timeLabel,
         if (mode != null &&
             productionSubmitRole(mode!, input.role) != input.role)
           context.t(LocaleKeys.productionFrameReferenceHint),
@@ -210,12 +220,13 @@ class ProductionInputTile extends HookWidget {
                         ),
                       ),
                       child: Text(
-                        productionRole(
-                          context,
-                          input.role,
-                          mode: mode,
-                          middleFrameIndex: middleFrameIndex,
-                        ),
+                        timeLabel ??
+                            productionRole(
+                              context,
+                              input.role,
+                              mode: mode,
+                              middleFrameIndex: middleFrameIndex,
+                            ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: typo.uiTinySemibold.copyWith(

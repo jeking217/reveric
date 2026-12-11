@@ -26,16 +26,22 @@ import '../../plugins/media_files.dart';
 import '../image.dart';
 
 class ImageOutputContext {
-  ImageOutputContext(this.provider, {String? taskId, PluginMediaFiles? files})
-    : _files = files,
-      inputScope =
-          files?.scope ??
-          PluginFileScope(
-            pluginId: provider.pluginId ?? provider.type,
-            providerId: provider.id,
-            taskId: taskId ?? const Uuid().v4(),
-          );
+  ImageOutputContext(
+    this.provider, {
+    String? taskId,
+    PluginMediaFiles? files,
+    this.onFreeVideoSubmissionPrepared,
+  }) : _files = files,
+       inputScope =
+           files?.scope ??
+           PluginFileScope(
+             pluginId: provider.pluginId ?? provider.type,
+             providerId: provider.id,
+             taskId: taskId ?? const Uuid().v4(),
+           );
   final AiProvider provider;
+  final Future<void> Function(Map<String, dynamic>)?
+  onFreeVideoSubmissionPrepared;
   final PluginFileScope inputScope;
   PluginMediaFiles? _files;
   Directory? _inputDirectory;
@@ -314,6 +320,10 @@ class ImageOutputContext {
         final location = response.headers['location'];
         if ({301, 302, 303, 307, 308}.contains(response.statusCode) &&
             location != null) {
+          if (output.headers.containsKey('X-FreeVideo-Client')) {
+            await response.stream.drain<void>();
+            throw const FormatException('Unexpected FreeVideo image redirect');
+          }
           if (redirects >= 5) {
             throw const FormatException('Too many image redirects');
           }

@@ -105,6 +105,40 @@ void main() {
     expect(ordered.map((provider) => provider.id), ['metaso', 'bach']);
     expect(providerTypePickerKinds('bach'), [AiModelKind.video]);
   });
+  testWidgets('FreeVideo is visible as a preset with an editable endpoint', (tester) async {
+    String? picked;
+    late BuildContext pickerContext;
+    await tester.pumpWidget(
+      _wrap(
+        Builder(
+          builder: (context) {
+            pickerContext = context;
+            return SizedBox(
+              width: 360,
+              child: ProviderTypePicker(
+                showHeader: true,
+                onPick: (type) => picked = type,
+              ),
+            );
+          },
+        ),
+        false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('FreeVideo').hitTestable(), findsOneWidget);
+    await tester.tap(find.widgetWithText(RevericFilterChip, 'Image'));
+    await tester.pumpAndSettle();
+    expect(find.text('FreeVideo').hitTestable(), findsOneWidget);
+    await tester.tap(find.widgetWithText(RevericFilterChip, 'Video'));
+    await tester.pumpAndSettle();
+    expect(find.text('FreeVideo').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('FreeVideo'));
+    expect(picked, 'freevideo');
+    final draft = newProviderDraft(pickerContext, picked!);
+    expect(draft.hasFixedBaseUrl, isFalse);
+    expect(draft.supportedModelKinds, {AiModelKind.image, AiModelKind.video});
+  });
   test('Sand AI appears between AtlasCloud and Agnes in the picker', () {
     final types = providerTypePickerTypes();
     expect(types.skipWhile((type) => type != 'atlascloud').take(5), [

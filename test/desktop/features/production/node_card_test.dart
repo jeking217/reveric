@@ -563,7 +563,7 @@ void main() {
   );
 
   testWidgets(
-    'reference input renders the asset image when its id is not a file path',
+    'middle frame shows its image and FreeVideo timeline position',
     (tester) async {
       final db = NovelContentDatabase.forTest(NativeDatabase.memory());
       final main = app.AppDatabase.forTest(NativeDatabase.memory());
@@ -603,9 +603,12 @@ void main() {
                 service: service,
                 input: ProductionInput.asset(
                   'image_asset_reference',
-                  VideoInputRole.reference_image,
+                  VideoInputRole.middle_frame,
                 ),
                 valid: true,
+                mode: VideoMode.first_last_frame,
+                middleFrameIndex: 1,
+                frameTimeSeconds: freeVideoMiddleFrameTime(3, 1, 1),
                 onRole: null,
                 onMove: null,
                 onRemove: () {},
@@ -625,6 +628,7 @@ void main() {
           expect(tester.takeException(), isNull);
         }
         expect(decodedImage, findsOneWidget);
+        expect(find.text('1.50 s'), findsOneWidget);
         expect(find.byType(ErrorWidget), findsNothing);
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
@@ -1056,6 +1060,20 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        final decodedImage = find.byWidgetPredicate(
+          (widget) => widget is RawImage && widget.image != null,
+        );
+        for (
+          var attempt = 0;
+          attempt < 50 && decodedImage.evaluate().isEmpty;
+          attempt++
+        ) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+        expect(decodedImage, findsOneWidget);
         await main.assetDao.softDeleteAsset('asset');
         await tester.pumpAndSettle();
         expect(

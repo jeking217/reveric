@@ -48,7 +48,12 @@ final productionImageInvokeProvider = Provider<ProductionImageInvoke>((ref) {
       request.size,
       references: request.references.length,
     );
-    final context = ImageOutputContext(provider, taskId: taskId);
+    final context = ImageOutputContext(
+      provider,
+      taskId: taskId,
+      onFreeVideoSubmissionPrepared: (snapshot) =>
+          ImageTaskService.recordFreeVideoSnapshot(database, taskId, snapshot),
+    );
     final unlink = cancellation.onCancel(context.cancel);
     try {
       final files = <(ProductionImageReference, File, String)>[];

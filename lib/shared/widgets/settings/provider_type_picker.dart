@@ -37,7 +37,9 @@ _ProviderGroup _groupFor(String type) {
   if (type.startsWith('plugin:')) {
     return _ProviderGroup.plugins;
   }
-  return aiProviderTypeConfigs[type]!.fixedBaseUrl
+  // FreeVideo 是预设平台，部署地址由用户填写。
+  return type == AiProviderType.freevideo.name ||
+          aiProviderTypeConfigs[type]!.fixedBaseUrl
       ? _ProviderGroup.presets
       : _ProviderGroup.protocols;
 }
@@ -80,9 +82,10 @@ List<String> providerTypePickerTypes() {
   }
 
   return [
+    if (types.contains(AiProviderType.freevideo.name)) AiProviderType.freevideo.name,
     for (var r = 0; r <= compatibleRank + 1; r++)
       for (final type in types)
-        if (rank(type) == r) type,
+        if (type != AiProviderType.freevideo.name && rank(type) == r) type,
   ];
 }
 

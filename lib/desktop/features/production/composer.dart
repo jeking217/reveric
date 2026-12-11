@@ -96,6 +96,30 @@ String productionReferenceErrorKey({
   return LocaleKeys.productionGenerateFramesRequired;
 }
 
+double? _freeVideoFrameTime(
+  ProductionInput input,
+  List<ProductionInput> inputs,
+  int? duration,
+  int count,
+) {
+  if (duration == null ||
+      duration <= 0 ||
+      count == 0 ||
+      count > 3 ||
+      !inputs.any(
+        (input) => !input.isPrompt && input.role == VideoInputRole.first_frame,
+      ) ||
+      !inputs.any(
+        (input) => !input.isPrompt && input.role == VideoInputRole.last_frame,
+      )) {
+    return null;
+  }
+  final index = input.middleFrameIndex(inputs);
+  return index == null
+      ? null
+      : freeVideoMiddleFrameTime(duration, index, count);
+}
+
 class ProductionComposer extends HookConsumerWidget {
   const ProductionComposer({
     super.key,
@@ -613,6 +637,20 @@ class _ComposerForm extends HookConsumerWidget {
     final supportsMiddleFrames =
         !productionUsesFrames(mode) ||
         (modelConfig?.capabilities.maxMiddleFrames ?? 0) > 0;
+    final middleFrameCount = inputs.value
+        .where(
+          (input) =>
+              !input.isPrompt && input.role == VideoInputRole.middle_frame,
+        )
+        .length;
+    final freeVideoDuration = useListenableSelector(
+      form,
+      () =>
+          selectedProvider?.type == AiProviderType.freevideo.name &&
+              mode == VideoMode.first_last_frame
+          ? int.tryParse(value(ShotField.duration))
+          : null,
+    );
     final displayInputs = productionUsesFrames(mode)
         ? [
             for (final role in [
@@ -963,6 +1001,12 @@ class _ComposerForm extends HookConsumerWidget {
                             supportsMiddleFrames: supportsMiddleFrames,
                             middleFrameIndex: displayInputs[i].middleFrameIndex(
                               inputs.value,
+                            ),
+                            frameTimeSeconds: _freeVideoFrameTime(
+                              displayInputs[i],
+                              inputs.value,
+                              freeVideoDuration,
+                              middleFrameCount,
                             ),
                             onRole: (r) => changeProductionInputs(
                               context,
