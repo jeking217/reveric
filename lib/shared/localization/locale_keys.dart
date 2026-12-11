@@ -1351,6 +1351,17 @@ abstract final class LocaleKeys {
   static const aiClipboardWriteFailed = 'ai.clipboard_write_failed';
   static const aiAttachmentModelUnsupported = 'ai.attachment_model_unsupported';
   static const aiAttachmentUnavailable = 'ai.attachment_unavailable';
+  static const aiRunGalleryTitle = 'ai.run_gallery_title';
+  static const aiRunGalleryViewAll = 'ai.run_gallery_view_all';
+  static const aiRunGalleryModeSingle = 'ai.run_gallery_mode_single';
+  static const aiRunGalleryModeGrid = 'ai.run_gallery_mode_grid';
+  static const aiRunGalleryName = 'ai.run_gallery_name';
+  static const aiRunGalleryDimensions = 'ai.run_gallery_dimensions';
+  static const aiRunGalleryFileSize = 'ai.run_gallery_file_size';
+  static const aiRunGalleryModel = 'ai.run_gallery_model';
+  static const aiRunGalleryCreatedAt = 'ai.run_gallery_created_at';
+  static const aiRunGalleryPath = 'ai.run_gallery_path';
+  static const aiRunGalleryPrompt = 'ai.run_gallery_prompt';
   static const aiAttachFile = 'ai.attach_file';
   static const aiContextFile = 'ai.context_file';
   static const aiContextSelection = 'ai.context_selection';

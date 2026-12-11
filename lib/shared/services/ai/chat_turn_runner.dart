@@ -98,6 +98,7 @@ import 'ai_service_config.dart';
 import 'chat.dart';
 import 'image.dart';
 import 'chat_agent_tool_dispatcher.dart';
+import 'chat_run_image_gallery.dart';
 import 'codemode/orchestrator.dart';
 import 'codemode/tool.dart';
 import 'chat_turn_outcome.dart';
@@ -1871,6 +1872,8 @@ class ChatTurnRunner {
       sourceSessionId: sourceSessionId ?? turnSession.sessionId ?? sessionId,
       sourceTurnId: sourceTurnId ?? userMessageId,
     );
+    // 回合起点：收尾时用它从资产表划出「本次任务产出的图片」时间窗。
+    final runStartedAt = DateTime.now();
     var processingCompletion = completionInput;
     final completionMessageIds = <String>{};
     Iterable<AgentMessage> takeCompletionMessages() sync* {
@@ -2798,6 +2801,17 @@ class ChatTurnRunner {
       }
       settleActiveToolCallsForTurn();
 
+      // 本回合产出的图片归档成聊天里的汇总块：用户不必再回人物模块逐张翻。
+      // 必须在结束流式之前的落库之前挂上，才能随本轮消息一起持久化。
+      final galleryAdded = await _archiveRunImages(
+        runStartedAt: runStartedAt,
+        sessionId: sessionId,
+        requestId: requestId,
+      );
+      if (galleryAdded && !uiAssistantStreaming) {
+        await persistCompletedMessagesFromAgentEvent('RunImageGallery');
+      }
+
       if (uiAssistantStreaming) {
         final endedUsage = finalUsage;
         sessionNotifier.endStreamingMessage(usage: finalUsage);
@@ -2909,6 +2923,61 @@ class ChatTurnRunner {
       requestId: requestId,
       finalText: _resolveFinalAssistantText(sessionId, doneFinalText),
     );
+  }
+
+  /// 把本回合生成的图片归档成聊天里的汇总块。
+  ///
+  /// 生图链路（Codemode 批量调用、异步任务轮询）不会把资产 ID 回传到聊天，
+  /// 因此按回合时间窗从资产表快照；归档失败只记日志，不影响回合结果本身。
+  Future<bool> _archiveRunImages({
+    required DateTime runStartedAt,
+    required String? sessionId,
+    required int requestId,
+  }) async {
+    final novelId = novel.id;
+    if (novelId.isEmpty) {
+      return false;
+    }
+    try {
+      final session = container.read(aiChatSessionProvider(sessionId));
+      if (!session.isLoaded || session.messages.isEmpty) {
+        return false;
+      }
+      // 只挂到本回合新建的 assistant 消息：本轮没有可见回复时，最后一条
+      // assistant 可能是上一轮的，挂上去就错位了。
+      final last = session.messages.last;
+      if (last.role != AiMessageRole.assistant ||
+          last.timestamp.isBefore(
+            runStartedAt.subtract(const Duration(seconds: 2)),
+          )) {
+        return false;
+      }
+      final block =
+          await ChatRunImageGallery(
+            container.read(appDatabaseProvider),
+          ).capture(
+            blockId: 'gallery_$requestId',
+            novelId: novelId,
+            since: runStartedAt,
+          );
+      if (block == null) {
+        return false;
+      }
+      container
+          .read(aiChatSessionProvider(sessionId).notifier)
+          .addImageGalleryBlock(block);
+      _log.info(
+        'requestId=$requestId archived run images count=${block.items.length}',
+      );
+      return true;
+    } catch (error, stackTrace) {
+      _log.error(
+        'requestId=$requestId run image archiving failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return false;
+    }
   }
 
   Future<void> _maybeAutoCommitTurn(

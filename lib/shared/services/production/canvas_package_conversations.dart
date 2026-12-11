@@ -1177,6 +1177,9 @@ Future<Map<String, Object?>?> _packageBlock(
         if (block.toolName == 'TodoWrite' && block.result?['todos'] is List)
           'todos': _packageTodos(block.result!['todos'] as List),
       };
+    case AiImageGalleryBlock():
+      // 汇总块是回合视图的派生快照，图片资产已随消息或素材库打包，不重复归档。
+      return null;
     case AiAskUserBlock():
       return {
         'kind': 'ask_user',

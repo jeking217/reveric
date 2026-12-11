@@ -1,4 +1,4 @@
-// 职责: AI 消息块模型 — 序列化文本、思考、工具、图片、AskUser 与下一步建议块
+// 职责: AI 消息块模型 — 序列化文本、思考、工具、图片、AskUser、下一步建议与回合图片汇总块
 // 关联文件:
 //   lib/shared/providers/ai_providers.dart
 //   lib/shared/models/ask_user_models.dart
@@ -37,6 +37,8 @@ sealed class AiMessageBlock {
         return AiAskUserBlock.fromJson(json);
       case 'suggest_next_action':
         return AiSuggestNextActionBlock.fromJson(json);
+      case 'image_gallery':
+        return AiImageGalleryBlock.fromJson(json);
     }
     return AiTextBlock(
       id: json['id'] as String? ?? 'unknown',
@@ -435,5 +437,86 @@ class AiSuggestNextActionBlock extends AiMessageBlock {
   Map<String, dynamic> toJson() => {
     'kind': 'suggest_next_action',
     ..._$AiSuggestNextActionBlockToJson(this),
+  };
+}
+
+/// 回合产出的图片快照 —— 只服务界面展示，不进入模型上下文。
+///
+/// `path` 存相对存储路径，资产被移走或删除时卡片退化为占位，
+/// 不会被当成「图片仍在」的假象。
+class AiGalleryImageItem {
+  const AiGalleryImageItem({
+    required this.assetId,
+    required this.name,
+    required this.createdAt,
+    this.path,
+    this.width,
+    this.height,
+    this.bytes,
+    this.model,
+    this.prompt,
+  });
+
+  final String assetId;
+  final String name;
+  final String? path;
+  final int? width;
+  final int? height;
+  final int? bytes;
+  final String? model;
+  final String? prompt;
+
+  /// 秒级时间戳，与资产表的 `created_at` 对齐。
+  final int createdAt;
+
+  factory AiGalleryImageItem.fromJson(Map<String, dynamic> json) =>
+      AiGalleryImageItem(
+        assetId: json['asset_id'] as String,
+        name: json['name'] as String? ?? '',
+        path: json['path'] as String?,
+        width: json['width'] as int?,
+        height: json['height'] as int?,
+        bytes: json['bytes'] as int?,
+        model: json['model'] as String?,
+        prompt: json['prompt'] as String?,
+        createdAt: json['created_at'] as int? ?? 0,
+      );
+
+  Map<String, dynamic> toJson() => {
+    'asset_id': assetId,
+    'name': name,
+    if (path != null) 'path': path,
+    if (width != null) 'width': width,
+    if (height != null) 'height': height,
+    if (bytes != null) 'bytes': bytes,
+    if (model != null) 'model': model,
+    if (prompt != null) 'prompt': prompt,
+    'created_at': createdAt,
+  };
+}
+
+/// 一次任务（Agent 回合）里生成的图片汇总块。
+///
+/// 回合收尾时按「本回合时间窗 + 生成来源」从资产表快照而成，
+/// 让用户在聊天里就能逐个或批量回看，不必再跳回人物 / 素材模块。
+class AiImageGalleryBlock extends AiMessageBlock {
+  const AiImageGalleryBlock({required super.id, required this.items});
+
+  final List<AiGalleryImageItem> items;
+
+  factory AiImageGalleryBlock.fromJson(Map<String, dynamic> json) =>
+      AiImageGalleryBlock(
+        id: json['id'] as String,
+        items: [
+          for (final item in (json['items'] as List<dynamic>? ?? const []))
+            AiGalleryImageItem.fromJson(item as Map<String, dynamic>),
+        ],
+      );
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'kind': 'image_gallery',
+    'id': id,
+    'items': [for (final item in items) item.toJson()],
   };
 }

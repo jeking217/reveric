@@ -146,6 +146,9 @@ List<TranscriptPart> normalizeTranscript(AiChatMessage row) {
         );
       case AiSuggestNextActionBlock():
         add('assistant', jsonEncode(block.suggestions), id: block.id);
+      case AiImageGalleryBlock():
+        // 回合图片汇总只服务界面回看，转录里保留一份便于排查「这次出了哪些图」。
+        add('assistant', jsonEncode(block.toJson()), id: block.id);
     }
   }
   return parts;

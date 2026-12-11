@@ -106,6 +106,7 @@ class AiChatService {
             ImageBlock(data: data.contentText, mimeType: data.mimeType),
           );
         case AiImageBlock():
+        case AiImageGalleryBlock():
         case AiAttachmentBlock():
         case AiAskUserBlock():
         case AiSuggestNextActionBlock():

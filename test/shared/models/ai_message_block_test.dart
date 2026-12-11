@@ -44,4 +44,51 @@ void main() {
       expect(thinking.encryptedContents, ['enc_a', 'enc_b']);
     });
   });
+
+  group('AiImageGalleryBlock', () {
+    test('图片快照与基本信息在会话历史里完整往返', () {
+      const block = AiImageGalleryBlock(
+        id: 'gallery_1',
+        items: [
+          AiGalleryImageItem(
+            assetId: 'ast_1',
+            name: '苏晚｜定妆四视图｜校医院-1.jpg',
+            path: 'file_workspaces/scr_1/images/gen_1-0.jpg',
+            width: 896,
+            height: 1152,
+            bytes: 299558,
+            model: 'qwen-image-2.1-turbo',
+            prompt: '视觉风格：真人都市生活剧影像',
+            createdAt: 1796997239,
+          ),
+          AiGalleryImageItem(
+            assetId: 'ast_2',
+            name: '林越｜状态｜拳场打完满头汗-1.jpg',
+            createdAt: 1796995938,
+          ),
+        ],
+      );
+
+      final json = block.toJson();
+      expect(json['kind'], 'image_gallery');
+
+      final restored = AiMessageBlock.fromJson(json) as AiImageGalleryBlock;
+      expect(restored.id, 'gallery_1');
+      expect(restored.items, hasLength(2));
+      final first = restored.items.first;
+      expect(first.assetId, 'ast_1');
+      expect(first.name, '苏晚｜定妆四视图｜校医院-1.jpg');
+      expect(first.path, 'file_workspaces/scr_1/images/gen_1-0.jpg');
+      expect(first.width, 896);
+      expect(first.height, 1152);
+      expect(first.bytes, 299558);
+      expect(first.model, 'qwen-image-2.1-turbo');
+      expect(first.prompt, '视觉风格：真人都市生活剧影像');
+      expect(first.createdAt, 1796997239);
+      // 缺省字段不写进 JSON，回放时仍是 null 而不是 0。
+      expect(first.toJson().containsKey('path'), isTrue);
+      expect(restored.items.last.width, isNull);
+      expect(restored.items.last.path, isNull);
+    });
+  });
 }

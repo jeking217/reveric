@@ -234,6 +234,7 @@ class SpawnAgentDetailButton extends ConsumerWidget {
           case AiAttachmentBlock():
           case AiTextBlock():
           case AiImageBlock():
+          case AiImageGalleryBlock():
           case AiAskUserBlock():
           case AiSuggestNextActionBlock():
             break;

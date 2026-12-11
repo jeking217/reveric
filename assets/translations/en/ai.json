@@ -469,5 +469,16 @@
   "ai.feedback_uploading": "Uploading...",
   "ai.feedback_success": "Diagnostic info uploaded. Thank you!",
   "ai.feedback_failed": "Upload failed. Please try again.",
-  "ai.permission_media_transcribe": "Transcribe media"
+  "ai.permission_media_transcribe": "Transcribe media",
+  "ai.run_gallery_title": "{count} images generated in this task",
+  "ai.run_gallery_view_all": "View all",
+  "ai.run_gallery_mode_single": "Single",
+  "ai.run_gallery_mode_grid": "Grid",
+  "ai.run_gallery_name": "Name",
+  "ai.run_gallery_dimensions": "Dimensions",
+  "ai.run_gallery_file_size": "Size",
+  "ai.run_gallery_model": "Model",
+  "ai.run_gallery_created_at": "Created",
+  "ai.run_gallery_path": "File path",
+  "ai.run_gallery_prompt": "Prompt"
 }

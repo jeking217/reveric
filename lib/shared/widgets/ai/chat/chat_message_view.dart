@@ -1,4 +1,4 @@
-// 职责: 跨平台单条 AI 聊天消息渲染 — 用户气泡(引用/handoff chip + 正文)、AI 头像轨道、文本/思考/工具卡/图片/AskUser block。
+// 职责: 跨平台单条 AI 聊天消息渲染 — 用户气泡(引用/handoff chip + 正文)、AI 头像轨道、文本/思考/工具卡/图片/回合图片汇总/AskUser block。
 // 关联文件:
 //   lib/shared/widgets/ai/chat/chat_message_parts.dart
 //   lib/shared/widgets/ai/chat/compaction_card.dart
@@ -40,6 +40,7 @@ import 'package:reveric/shared/widgets/stable_selection_area.dart';
 import '../tool_activity_group.dart';
 import '../tools/ask_user_card.dart';
 import '../tools/character_image_tool_card.dart';
+import '../tools/run_image_gallery_card.dart';
 import '../tools/todo_tool_card.dart';
 import 'chat_message_parts.dart';
 import 'attachment_body.dart';
@@ -577,6 +578,13 @@ class ChatMessageView extends ConsumerWidget {
             );
           }
         }
+      } else if (block is AiImageGalleryBlock) {
+        // 回合图片汇总：一张卡覆盖本次任务的全部产出，避免用户回人物模块逐张翻。
+        if (block.items.isEmpty) {
+          continue;
+        }
+        flushActivities();
+        children.add(AiRunImageGalleryCard(block: block, readOnly: readOnly));
       } else if (block is AiAttachmentBlock && readOnly) {
         flushActivities();
         children.add(ChatAttachmentBody(blocks: [block], readOnly: true));
@@ -804,7 +812,8 @@ class ChatMessageView extends ConsumerWidget {
     for (final block in aiMessage.blocks) {
       if (block is AiToolCallBlock ||
           block is AiThinkingBlock ||
-          block is AiImageBlock) {
+          block is AiImageBlock ||
+          block is AiImageGalleryBlock) {
         return false;
       }
     }

@@ -1715,6 +1715,38 @@ class AiChatSession extends _$AiChatSession {
     state = state.copyWith(messages: updatedMessages);
   }
 
+  /// 挂载回合图片汇总块。回合收尾时调用，目标固定为最后一条 assistant 消息：
+  /// 此时该消息可能已结束流式，因此不再依赖 [_activeStreamingAssistantIndex]。
+  /// 同 id 的块就地替换，避免同一回合重复落块。
+  void addImageGalleryBlock(AiImageGalleryBlock block) {
+    if (!ref.mounted) {
+      return;
+    }
+    final messages = state.messages;
+    if (messages.isEmpty) {
+      return;
+    }
+    final targetIndex = messages.lastIndexWhere(
+      (message) => message.role == AiMessageRole.assistant,
+    );
+    if (targetIndex < 0) {
+      return;
+    }
+    final target = messages[targetIndex];
+    final blocks = List<AiMessageBlock>.from(target.blocks);
+    final existingIndex = blocks.indexWhere(
+      (b) => b is AiImageGalleryBlock && b.id == block.id,
+    );
+    if (existingIndex >= 0) {
+      blocks[existingIndex] = block;
+    } else {
+      blocks.add(block);
+    }
+    final updatedMessages = [...messages];
+    updatedMessages[targetIndex] = target.copyWith(blocks: blocks);
+    state = state.copyWith(messages: updatedMessages);
+  }
+
   /// Inserts or updates an AskUser block inside the last assistant message.
   void addAskUserBlock(AiAskUserBlock block) {
     if (!ref.mounted) return;

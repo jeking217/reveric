@@ -370,6 +370,7 @@ List<AgentMessage> convertAiMessageToAgentMessagesForModel(AiMessage message) {
         }
       case AiAttachmentBlock():
       case AiImageBlock():
+      case AiImageGalleryBlock():
       case AiAskUserBlock():
       case AiSuggestNextActionBlock():
         break;

@@ -426,6 +426,35 @@ class AssetDao extends DatabaseAccessor<AppDatabase> with _$AssetDaoMixin {
           ))
           .getSingleOrNull();
 
+  /// 指定时间窗内新入库的生成图片，按入库顺序升序返回。
+  ///
+  /// 供聊天回合收尾时归档「本次任务产出的图片」。只取生成来源，
+  /// 避免把同窗内用户上传或引用的图片算进本次产出。
+  Future<List<AssetRow>> queryGeneratedImagesBetween({
+    required String novelId,
+    required DateTime from,
+    required DateTime until,
+  }) {
+    if (until.isBefore(from)) {
+      return Future.value(const []);
+    }
+    return (select(assets)
+          ..where(
+            (t) =>
+                t.type.equals('image') &
+                t.source.equals('generated') &
+                t.novelId.equals(novelId) &
+                t.deletedAt.equals(notDeletedSentinel) &
+                t.createdAt.isBiggerOrEqualValue(from) &
+                t.createdAt.isSmallerOrEqualValue(until),
+          )
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.createdAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+  }
+
   static void validate(AssetsCompanion asset) {
     if (!asset.type.present || !fileAssetTypes.contains(asset.type.value)) {
       throw ArgumentError('Unsupported asset type');
