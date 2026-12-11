@@ -4203,6 +4203,13 @@ abstract final class LocaleKeys {
   static const providerFreeVideoTokenHint = 'provider.freevideo_token_hint';
   static const providerFreeVideoTokenRequired =
       'provider.freevideo_token_required';
+  static const providerFreeVideoTokenFileHelp =
+      'provider.freevideo_token_file_help';
+  static const providerFreeVideoModelIdHelp =
+      'provider.freevideo_model_id_help';
+  static const providerFreeVideoImageModelsHint =
+      'provider.freevideo_image_models_hint';
+  static const providerFetchModelsNeedsKey = 'provider.fetch_models_needs_key';
   static const providerDescriptionFreeVideo = 'provider.description_freevideo';
   static const providerDescriptionPurefoxMedia =
       'provider.description_purefox_media';

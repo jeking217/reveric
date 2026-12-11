@@ -511,9 +511,25 @@ class ProviderConfigForm extends HookWidget {
                   style: typo.uiSmall.copyWith(color: colors.textMuted),
                 ),
               ],
+              // 令牌在 FreeVideo 安装目录里，补充文件位置与取用方式。
+              if (isFreeVideo) ...[
+                const SizedBox(height: RevericSpacing.sm),
+                _buildHelpText(
+                  context,
+                  context.t(LocaleKeys.providerFreeVideoTokenFileHelp),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: RevericSpacing.lg),
+          // 模型 ID 与「获取模型」的可用条件，写在模型列表之前更贴近操作位置。
+          if (isFreeVideo) ...[
+            _buildHelpText(
+              context,
+              context.t(LocaleKeys.providerFreeVideoModelIdHelp),
+            ),
+            const SizedBox(height: RevericSpacing.sm),
+          ],
           Column(
             key: guideKeys?.models,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -600,7 +616,11 @@ class ProviderConfigForm extends HookWidget {
                 const SizedBox(height: RevericSpacing.lg),
                 ProviderModelsEditor(
                   label: context.t(LocaleKeys.providerImageModelsLabel),
-                  hint: context.t(LocaleKeys.providerImageModelsHint),
+                  hint: context.t(
+                    isFreeVideo
+                        ? LocaleKeys.providerFreeVideoImageModelsHint
+                        : LocaleKeys.providerImageModelsHint,
+                  ),
                   models: config.availableImageModels,
                   onChanged: (models) => saveChange(
                     (current) => current.copyWith(imageModels: models),
@@ -654,6 +674,16 @@ class ProviderConfigForm extends HookWidget {
         const SizedBox(height: RevericSpacing.lg),
         _ProxySection(config: config, saveChange: saveChange),
       ],
+    );
+  }
+
+  /// 配置页内的补充说明：字号小于正文、行距放宽，长句也能读清。
+  Widget _buildHelpText(BuildContext context, String text) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    return Text(
+      text,
+      style: typo.uiSmall.copyWith(color: colors.textMuted, height: 1.45),
     );
   }
 
@@ -712,7 +742,7 @@ class ProviderConfigForm extends HookWidget {
   }) {
     final ready =
         kind == AiModelKind.asr || provider.hasCredentialConfiguration;
-    return TextButton.icon(
+    final button = TextButton.icon(
       icon: RevericIcon(RevericIcons.download, size: 14),
       label: Text(context.t(LocaleKeys.providerFetchModels)),
       style: TextButton.styleFrom(
@@ -742,6 +772,13 @@ class ProviderConfigForm extends HookWidget {
               }
             },
     );
+    // 禁用态说明原因，否则点击没有反应。
+    return ready
+        ? button
+        : Tooltip(
+            message: context.t(LocaleKeys.providerFetchModelsNeedsKey),
+            child: button,
+          );
   }
 
   Widget _buildTextField({
