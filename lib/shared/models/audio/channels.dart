@@ -8,6 +8,7 @@
 import '../ai_provider.dart' show ModelIdSource, aiProviderTypeConfigFor;
 import '../openrouter_media.dart';
 import 'catalog.dart';
+import 'freevideo.dart';
 import 'speech.dart';
 import 'atlascloud.dart';
 
@@ -21,6 +22,7 @@ enum AudioProtocol {
   qwen_tts,
   atlascloud_audio,
   mimo_tts,
+  freevideo_speech,
 }
 
 class AudioProtocolOptions {
@@ -73,6 +75,10 @@ class AudioChannelModel {
 }
 
 final audioChannelModels = <AudioProtocol, Map<String, AudioChannelModel>>{
+  AudioProtocol.freevideo_speech: {
+    for (final id in freeVideoSpeechModels)
+      id: AudioChannelModel(catalogId: id),
+  },
   AudioProtocol.mimo_tts: {
     for (final id in mimoSpeechModels.keys)
       id: AudioChannelModel(catalogId: id),

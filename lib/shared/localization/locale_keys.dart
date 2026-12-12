@@ -25,6 +25,17 @@ abstract final class LocaleKeys {
 
   // ── audio ──
   static const audioVoiceAuto = 'audio.voice.auto';
+  static const audioVoiceFreevideoZhFNarrator =
+      'audio.voice.freevideoZhFNarrator';
+  static const audioVoiceFreevideoZhMNarrator =
+      'audio.voice.freevideoZhMNarrator';
+  static const audioVoiceFreevideoZhFYoung = 'audio.voice.freevideoZhFYoung';
+  static const audioVoiceFreevideoZhMYoung = 'audio.voice.freevideoZhMYoung';
+  static const audioVoiceFreevideoZhMAdult = 'audio.voice.freevideoZhMAdult';
+  static const audioVoiceFreevideoEnFNarrator =
+      'audio.voice.freevideoEnFNarrator';
+  static const audioVoiceFreevideoEnMNarrator =
+      'audio.voice.freevideoEnMNarrator';
   static const audioVoiceMinimaxKindheartedgirl =
       'audio.voice.minimaxKindheartedgirl';
   static const audioVoiceUnnamedPreset = 'audio.voice.unnamedPreset';
@@ -4210,6 +4221,8 @@ abstract final class LocaleKeys {
       'provider.freevideo_no_image_models';
   static const providerFreeVideoNoVideoModel =
       'provider.freevideo_no_video_model';
+  static const providerFreeVideoNoSpeechModels =
+      'provider.freevideo_no_speech_models';
   static const providerFreeVideoToken = 'provider.freevideo_token';
   static const providerFreeVideoTokenHint = 'provider.freevideo_token_hint';
   static const providerFreeVideoTokenRequired =

@@ -277,6 +277,7 @@ final Map<String, AiProviderTypeConfig> aiProviderTypeConfigs = {
     modelIdSource: ModelIdSource.open,
     imageProtocol: ImageProtocol.freevideo_image,
     videoProtocol: VideoProtocol.freevideo_video,
+    audioProtocol: AudioProtocol.freevideo_speech,
   ),
   'qwen_token_plan': AiProviderTypeConfig(
     displayName: 'Qwen Token Plan',

@@ -194,6 +194,7 @@
   "provider.freevideo_auth_failed": "FreeVideo 拒绝访问，请检查 Agent 令牌和服务访问设置。",
   "provider.freevideo_offline": "无法连接 FreeVideo，请检查服务是否运行以及地址是否可达。",
   "provider.freevideo_no_image_models": "没有就绪的受支持图片模型，请在 FreeVideo 中安装模型或等待加载完成。",
+  "provider.freevideo_no_speech_models": "没有就绪的语音模型：请在 FreeVideo 中下载语音包，或升级到包含语音包的版本。",
   "provider.freevideo_no_video_model": "FreeVideo 视频管线尚未就绪，请检查部署和模型状态。",
   "provider.freevideo_token": "FreeVideo Agent 令牌",
   "provider.freevideo_token_hint": "填写 FreeVideo 安装目录中 agent/token 文件的内容",

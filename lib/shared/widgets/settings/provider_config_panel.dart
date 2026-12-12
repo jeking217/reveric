@@ -1058,6 +1058,7 @@ Future<List<String>> fetchProviderModels(
       return switch (kind) {
         AiModelKind.image => await agent.discoverModels(video: false),
         AiModelKind.video => await agent.discoverModels(video: true),
+        AiModelKind.audio => await agent.discoverSpeechModels(),
         _ => [],
       };
     } finally {
@@ -1506,6 +1507,8 @@ class _ProviderModelsDialogContentState
                       ? LocaleKeys.providerFetchModelsEmpty
                       : widget.kind == AiModelKind.image
                       ? LocaleKeys.providerFreeVideoNoImageModels
+                      : widget.kind == AiModelKind.audio
+                      ? LocaleKeys.providerFreeVideoNoSpeechModels
                       : LocaleKeys.providerFreeVideoNoVideoModel,
                 ),
                 textAlign: TextAlign.center,

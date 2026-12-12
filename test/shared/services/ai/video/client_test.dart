@@ -162,6 +162,9 @@ VideoClient client(VideoProtocol protocol, http.Client transport) =>
         endpoint: Uri.parse('https://example.com/proxy/v1'),
         apiKey: 'secret',
       ),
+      VideoProtocol.freevideo_video => throw UnimplementedError(
+        'FreeVideo video has its own client test',
+      ),
     };
 
 Map<String, dynamic> receipt(VideoProtocol protocol) => switch (protocol) {
@@ -187,6 +190,9 @@ Map<String, dynamic> receipt(VideoProtocol protocol) => switch (protocol) {
   },
   VideoProtocol.purefox_media => throw UnimplementedError(
     'PureFox receipts are NDJSON frames, covered by purefox_test.dart',
+  ),
+  VideoProtocol.freevideo_video => throw UnimplementedError(
+    'FreeVideo video has its own client test',
   ),
 };
 Map<String, dynamic> result(
@@ -258,6 +264,9 @@ Map<String, dynamic> result(
   },
   VideoProtocol.purefox_media => throw UnimplementedError(
     'PureFox results are NDJSON frames, covered by purefox_test.dart',
+  ),
+  VideoProtocol.freevideo_video => throw UnimplementedError(
+    'FreeVideo video has its own client test',
   ),
 };
 

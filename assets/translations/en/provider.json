@@ -194,6 +194,7 @@
   "provider.freevideo_auth_failed": "FreeVideo denied access. Check the Agent token and server access settings.",
   "provider.freevideo_offline": "Could not reach FreeVideo. Check that the service is running and the address is reachable.",
   "provider.freevideo_no_image_models": "No supported image model is ready. Install or finish loading an image model in FreeVideo.",
+  "provider.freevideo_no_speech_models": "No speech model is ready. Download the speech pack in FreeVideo, or upgrade to a version that has it.",
   "provider.freevideo_no_video_model": "The FreeVideo video pipeline is not ready. Check its setup and model status.",
   "provider.freevideo_token": "FreeVideo Agent Token",
   "provider.freevideo_token_hint": "Token from agent/token in the FreeVideo installation",

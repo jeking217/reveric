@@ -1,5 +1,12 @@
 {
   "audio.voice.auto": "自动选择音色",
+  "audio.voice.freevideoZhFNarrator": "中文女声 · 旁白",
+  "audio.voice.freevideoZhMNarrator": "中文男声 · 旁白",
+  "audio.voice.freevideoZhFYoung": "中文少女",
+  "audio.voice.freevideoZhMYoung": "中文少年",
+  "audio.voice.freevideoZhMAdult": "中文中年男",
+  "audio.voice.freevideoEnFNarrator": "英文女声 · 旁白",
+  "audio.voice.freevideoEnMNarrator": "英文男声 · 旁白",
   "audio.voice.minimaxKindheartedgirl": "亲切女孩 · 英语",
   "audio.voice.doubaoVivi": "Vivi 2.0",
   "audio.voice.doubaoXiaohe": "小何 2.0",

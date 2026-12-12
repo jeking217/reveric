@@ -1,5 +1,12 @@
 {
   "audio.voice.auto": "Automatic",
+  "audio.voice.freevideoZhFNarrator": "Chinese female narrator",
+  "audio.voice.freevideoZhMNarrator": "Chinese male narrator",
+  "audio.voice.freevideoZhFYoung": "Chinese young woman",
+  "audio.voice.freevideoZhMYoung": "Chinese young man",
+  "audio.voice.freevideoZhMAdult": "Chinese middle-aged man",
+  "audio.voice.freevideoEnFNarrator": "English female narrator",
+  "audio.voice.freevideoEnMNarrator": "English male narrator",
   "audio.voice.minimaxKindheartedgirl": "Kind-hearted girl · English",
   "audio.voice.doubaoVivi": "Vivi 2.0",
   "audio.voice.doubaoXiaohe": "Xiaohe 2.0",

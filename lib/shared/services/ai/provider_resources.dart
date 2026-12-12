@@ -254,7 +254,8 @@ Map<String, dynamic>? _audio(AiProvider provider, String model) {
       'output_formats': switch (provider.typeConfig.audioProtocol!) {
         AudioProtocol.seed_audio ||
         AudioProtocol.qwen_tts ||
-        AudioProtocol.compshare_tts => ['wav'],
+        AudioProtocol.compshare_tts ||
+        AudioProtocol.freevideo_speech => ['wav'],
         AudioProtocol.atlascloud_audio => [
           channel.requestDefaults.responseFormat!,
         ],

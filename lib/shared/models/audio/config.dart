@@ -113,6 +113,7 @@ class AudioRequestDefaults {
     this._responseFormat,
     this._sampleRate,
     this._bitrate,
+    this._seconds,
   });
 
   final ConfigValue<String>? _voice;
@@ -126,6 +127,11 @@ class AudioRequestDefaults {
   final ConfigValue<int>? _bitrate;
   int? get bitrate => _bitrate?.value;
 
+  /// 目标时长（秒）。只有明确需要对齐时长的协议（FreeVideo 语音）读它；
+  /// 为 null 时由模型按自然语速说，不做拉伸。
+  final ConfigValue<double>? _seconds;
+  double? get seconds => _seconds?.value;
+
   AudioRequestDefaults merge(AudioRequestDefaults overrides) =>
       AudioRequestDefaults(
         voice: overrides._voice ?? _voice,
@@ -133,6 +139,7 @@ class AudioRequestDefaults {
         responseFormat: overrides._responseFormat ?? _responseFormat,
         sampleRate: overrides._sampleRate ?? _sampleRate,
         bitrate: overrides._bitrate ?? _bitrate,
+        seconds: overrides._seconds ?? _seconds,
       );
 
   Map<String, dynamic> toJson() => {
@@ -141,6 +148,7 @@ class AudioRequestDefaults {
     if (_responseFormat != null) 'response_format': responseFormat,
     if (_sampleRate != null) 'sample_rate': sampleRate,
     if (_bitrate != null) 'bitrate': bitrate,
+    if (_seconds != null) 'seconds': seconds,
   };
 
   factory AudioRequestDefaults.fromJson(Map<String, dynamic> json) =>
@@ -159,6 +167,9 @@ class AudioRequestDefaults {
             : null,
         bitrate: json.containsKey('bitrate')
             ? ConfigValue(json['bitrate'] as int?)
+            : null,
+        seconds: json.containsKey('seconds')
+            ? ConfigValue((json['seconds'] as num?)?.toDouble())
             : null,
       );
 }

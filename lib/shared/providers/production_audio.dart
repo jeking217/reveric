@@ -21,6 +21,7 @@ import '../services/ai/audio/openrouter.dart';
 import '../services/ai/new_api.dart';
 import '../services/ai/audio/qwen.dart';
 import '../services/ai/audio/atlascloud.dart';
+import '../services/ai/audio/freevideo_speech.dart';
 import '../models/audio/exception.dart';
 import '../services/production/audio_service.dart';
 import '../services/production/audio_generate_orchestrator.dart';
@@ -87,6 +88,11 @@ final productionAudioInvokeProvider = Provider<ProductionAudioInvoke>(
           httpClient,
           apiKey,
         ),
+        AudioProtocol.freevideo_speech => FreeVideoSpeechClient(
+          provider: provider,
+          client: httpClient,
+          apiKey: apiKey,
+        ),
         null => throw const AudioException('invalid_config'),
       };
       return await client.generate(
@@ -115,6 +121,11 @@ final productionAudioQueryProvider = Provider<ProductionAudioQuery>(
           apiKey,
           endpoint: Uri.parse(provider.effectiveBaseUrl),
         ).query(predictionId, abortTrigger: abortTrigger),
+        'freevideo' => FreeVideoSpeechClient(
+          provider: provider,
+          client: transport,
+          apiKey: apiKey,
+        ).query(predictionId),
         _ => throw const AudioException('invalid_config'),
       };
     } finally {
@@ -130,7 +141,9 @@ final audioTaskServiceProvider = Provider<AudioTaskService>((ref) {
     library: ref.watch(mediaLibraryServiceProvider),
     invoke: ref.watch(productionAudioInvokeProvider),
     query: ref.watch(productionAudioQueryProvider),
-    download: (provider, url) => downloadAudioOutput(url, provider: provider),
+    download: (provider, url) => provider.type == 'freevideo'
+        ? downloadFreeVideoSpeech(url, provider: provider)
+        : downloadAudioOutput(url, provider: provider),
     beforeCreate: results.beforeCreate,
     beforeSubmit: results.beforeSubmit,
     recoverSources: results.recover,

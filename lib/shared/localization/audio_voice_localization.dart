@@ -15,6 +15,14 @@ import 'locale_keys.dart';
 // 同一音色在渠道中使用的名称或 ID 共用翻译，原始 ID 始终用于保存与请求。
 const _audioVoiceNameKeys = <String, String>{
   'auto': LocaleKeys.audioVoiceAuto,
+  // FreeVideo 随语音包分发的预设音色。
+  'zh.f.narrator.01': LocaleKeys.audioVoiceFreevideoZhFNarrator,
+  'zh.m.narrator.01': LocaleKeys.audioVoiceFreevideoZhMNarrator,
+  'zh.f.young.01': LocaleKeys.audioVoiceFreevideoZhFYoung,
+  'zh.m.young.01': LocaleKeys.audioVoiceFreevideoZhMYoung,
+  'zh.m.adult.01': LocaleKeys.audioVoiceFreevideoZhMAdult,
+  'en.f.narrator.01': LocaleKeys.audioVoiceFreevideoEnFNarrator,
+  'en.m.narrator.01': LocaleKeys.audioVoiceFreevideoEnMNarrator,
   'zh_female_vv_uranus_bigtts': LocaleKeys.audioVoiceDoubaoVivi,
   'zh_female_xiaohe_uranus_bigtts': LocaleKeys.audioVoiceDoubaoXiaohe,
   'zh_male_m191_uranus_bigtts': LocaleKeys.audioVoiceDoubaoYunzhou,

@@ -2,10 +2,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import '../../models/audio/freevideo.dart';
 import '../../models/generation/provider_result.dart';
 
 class FreeVideoAgentClient {
@@ -54,6 +56,32 @@ class FreeVideoAgentClient {
 
   Future<Map<String, dynamic>> get(String path) =>
       _json(http.Request('GET', _uri(path)));
+
+  /// 语音模型发现：只有引擎的语音包就绪时才给型号，未就绪返回空，
+  /// 由设置页提示安装语音包，而不是伪造一个可用状态。
+  Future<List<String>> discoverSpeechModels() async {
+    final capabilities = await get('');
+    final kinds = capabilities['kinds'];
+    if (kinds is! Map || !kinds.containsKey('speech')) {
+      // 旧版引擎：没有 speech 契约，型号列表为空，界面提示升级 FreeVideo。
+      return const [];
+    }
+    final speech = capabilities['speech'];
+    if (speech is! Map<String, dynamic> || speech['ready'] != true) {
+      return const [];
+    }
+    final backends = {
+      for (final row in (speech['backends'] as List? ?? const []))
+        if (row is Map && row['name'] is String) row['name'] as String,
+    };
+    return [
+      if (backends.contains('cosyvoice3')) ...const [
+        freeVideoSpeechAutoModel,
+        freeVideoSpeechCosyModel,
+      ],
+      if (backends.contains('index-tts-2.5')) freeVideoSpeechIndexModel,
+    ];
+  }
 
   Future<List<String>> discoverModels({required bool video}) async {
     final capabilities = await get('');
@@ -187,6 +215,23 @@ class FreeVideoAgentClient {
   Future<String> upload(File file) async {
     final request = http.MultipartRequest('POST', _uri('/media'))
       ..files.add(await http.MultipartFile.fromPath('file', file.path));
+    final response = await _json(request, timeout: const Duration(minutes: 10));
+    final value = response['file'];
+    if (value is! String || value.isEmpty) {
+      throw const FormatException('Missing FreeVideo media ID');
+    }
+    return value;
+  }
+
+  /// 同一上传路由的内存版本：参考音来自素材库，不必先落临时文件。
+  Future<String> uploadBytes(
+    Uint8List bytes, {
+    String filename = 'upload.bin',
+  }) async {
+    final request = http.MultipartRequest('POST', _uri('/media'))
+      ..files.add(
+        http.MultipartFile.fromBytes('file', bytes, filename: filename),
+      );
     final response = await _json(request, timeout: const Duration(minutes: 10));
     final value = response['file'];
     if (value is! String || value.isEmpty) {

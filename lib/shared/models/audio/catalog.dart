@@ -7,6 +7,7 @@ import '../model_config.dart' show ModelIdRecognizer;
 import 'config.dart';
 import 'speech.dart';
 import 'atlascloud.dart';
+import 'freevideo.dart';
 export 'config.dart';
 
 class AudioModelCatalogEntry {
@@ -32,6 +33,14 @@ const _minimaxMusicModel = AudioModelCatalogEntry(
 // https://docs.byteplus.com/en/docs/byteplusvoice/seedaudio-01
 // https://platform.minimax.io/docs/api-reference/music-generation
 final audioModelsCatalog = <String, AudioModelCatalogEntry>{
+  // FreeVideo 本机语音：输出固定 wav，长度可选（不给就按模型自然语速）。
+  for (final entry in freeVideoSpeechCapabilities.entries)
+    entry.key: AudioModelCatalogEntry(
+      capabilities: entry.value,
+      requestDefaults: const AudioRequestDefaults(
+        responseFormat: ConfigValue('wav'),
+      ),
+    ),
   for (final entry in mimoSpeechModels.entries)
     entry.key: AudioModelCatalogEntry(
       capabilities: entry.value,
