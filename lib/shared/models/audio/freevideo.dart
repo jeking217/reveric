@@ -49,10 +49,13 @@ const _freeVideoSpeechReference = AudioReferenceLimits(
   },
 );
 
+/// 引擎要求每条台词二选一：预设音色，或一段带逐字稿的参考录音。
+/// 因此 `requiresVoice` 为真——参考音在场时校验不会要求音色，朗读这类没有参考音
+/// 的场景则必须选一个预设音色，与 `FreeVideoSpeechClient` 的提交校验一致。
 const freeVideoSpeechCapabilities = <String, AudioModelCapabilities>{
   freeVideoSpeechAutoModel: AudioModelCapabilities(
     speech: true,
-    requiresVoice: false,
+    requiresVoice: true,
     supportsInstructions: true,
     maxPromptCharacters: 2000,
     voices: freeVideoSpeechVoices,
@@ -60,7 +63,7 @@ const freeVideoSpeechCapabilities = <String, AudioModelCapabilities>{
   ),
   freeVideoSpeechCosyModel: AudioModelCapabilities(
     speech: true,
-    requiresVoice: false,
+    requiresVoice: true,
     supportsInstructions: true,
     maxPromptCharacters: 2000,
     voices: freeVideoSpeechVoices,
@@ -68,7 +71,7 @@ const freeVideoSpeechCapabilities = <String, AudioModelCapabilities>{
   ),
   freeVideoSpeechIndexModel: AudioModelCapabilities(
     speech: true,
-    requiresVoice: false,
+    requiresVoice: true,
     supportsInstructions: true,
     maxPromptCharacters: 2000,
     voices: freeVideoSpeechVoices,
