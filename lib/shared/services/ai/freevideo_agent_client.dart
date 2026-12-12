@@ -83,6 +83,25 @@ class FreeVideoAgentClient {
     ];
   }
 
+  /// 本机语音包实际带的预设音色 id。目录里登记的是「可能的音色」，只有引擎
+  /// 的 `speech.presets` 才说明某条音色真的在这台机器上；读不到时返回空，
+  /// 由调用方决定退回静态清单还是一律不可用。
+  Future<List<String>> discoverSpeechPresets() async {
+    final capabilities = await get('');
+    final speech = capabilities['speech'];
+    if (speech is! Map || speech['ready'] != true) {
+      return const [];
+    }
+    final rows = speech['presets'];
+    if (rows is! List) {
+      return const [];
+    }
+    return [
+      for (final row in rows)
+        if (row is Map && row['id'] is String) row['id'] as String,
+    ];
+  }
+
   Future<List<String>> discoverModels({required bool video}) async {
     final capabilities = await get('');
     final kinds = capabilities['kinds'];

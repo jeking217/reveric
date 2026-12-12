@@ -36,6 +36,7 @@ import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/theme/theme.dart';
 import '../../widgets/agent_management/ai_providers_page.dart';
 import 'errors.dart';
+import 'installed_voices.dart';
 import 'voice.dart';
 
 final _log = AppLogger.forModule('Narration');
@@ -110,19 +111,40 @@ class NarrationSetup extends HookConsumerWidget {
             selected.id,
             providerId: selected.provider.id,
           )!.capabilities;
+    // 目录登记的是「可能有的音色」，只有引擎说得清这台机器真有哪些。
+    final installedVoices = useFreeVideoInstalledVoices(selected?.provider);
+    final voiceChoices = _voiceChoices(capability?.voices, installedVoices);
     final narrator = form.getValue<String>(_Field.narrator)!;
     final include = form.getValue<bool>(_Field.includeNarration)!;
     final checked = novel == null ? include : !include;
     final characterPresets = [
-      for (final voice in capability?.voices ?? const <String>[])
+      for (final voice in voiceChoices)
         if (voice != narrator) voice,
     ];
     final voices = {
       if (novel != null && characterPresets.isNotEmpty)
         for (final (index, id) in characterIds.indexed)
           id: characterPresets[index % characterPresets.length],
-      ...form.getValue<Map<String, String>>(_Field.voices)!,
+      // 上一版保存的音色可能已经不在这台机器上：留着只会让整句合成失败，
+      // 去掉后该角色按旁白音色朗读。
+      for (final entry
+          in form.getValue<Map<String, String>>(_Field.voices)!.entries)
+        if (installedVoices == null || voiceChoices.contains(entry.value))
+          entry.key: entry.value,
     };
+    // 旁白音色同理：存档里那一条不在本机时换成本机可用的第一条，避免下拉空着还能点播放。
+    useEffect(() {
+      if (installedVoices == null ||
+          narrator.isEmpty ||
+          voiceChoices.contains(narrator)) {
+        return null;
+      }
+      final fallback = voiceChoices.firstOrNull;
+      if (fallback != null && fallback != narrator) {
+        form.updateValue(_Field.narrator, fallback);
+      }
+      return null;
+    }, [installedVoices, narrator]);
     final typo = RevericTheme.typographyOf(context);
     final colors = RevericTheme.colorsOf(context);
 
@@ -212,16 +234,23 @@ class NarrationSetup extends HookConsumerWidget {
         final choice = choices.firstWhere(
           (c) => (c.provider.id, c.id) == value,
         );
-        final available = lookupAudioChannelModel(
-          choice.provider.type,
-          choice.id,
-          providerId: choice.provider.id,
-        )!.capabilities.voices;
+        final available = _voiceChoices(
+          lookupAudioChannelModel(
+            choice.provider.type,
+            choice.id,
+            providerId: choice.provider.id,
+          )?.capabilities.voices,
+          installedVoices,
+        );
         form.updateValue(_Field.narrator, available.firstOrNull ?? '');
+        final others = [
+          for (final id in available)
+            if (id != available.firstOrNull) id,
+        ];
         form.updateValue(_Field.voices, <String, String>{
-          if (novel == null && available.isNotEmpty)
+          if (novel == null && others.isNotEmpty)
             for (final (index, id) in characterIds.indexed)
-              id: available[(index + 1) % available.length],
+              id: others[index % others.length],
         });
       },
     );
@@ -255,7 +284,7 @@ class NarrationSetup extends HookConsumerWidget {
                                   ),
                                   allowNarrator: false,
                                   value: narrator,
-                                  voices: capability.voices,
+                                  voices: voiceChoices,
                                   onChanged: (value) {
                                     form.updateValue(_Field.narrator, value);
                                   },
@@ -344,7 +373,7 @@ class NarrationSetup extends HookConsumerWidget {
                                                 .screenplayDeletedCharacter,
                                           ),
                                       value: voices[id] ?? '',
-                                      voices: capability.voices,
+                                      voices: voiceChoices,
                                       onChanged: (value) {
                                         form.updateValue(_Field.voices, {
                                           ...voices,
@@ -390,4 +419,22 @@ class NarrationSetup extends HookConsumerWidget {
       ),
     );
   }
+}
+
+/// 目录清单是「所有可能」，引擎清单是「这台机器真有」。
+///
+/// 拿到引擎清单就按它收窄，并把清单里目录还没有的 id 追加在后面——引擎先加了音色，
+/// 这里不至于认不出。拿不到清单（非 FreeVideo、请求失败、引擎没回报）时原样返回，
+/// 不让一次失败的探测把选项清空。
+List<String> _voiceChoices(List<String>? known, List<String>? installed) {
+  final all = known ?? const <String>[];
+  if (installed == null) {
+    return all;
+  }
+  return [
+    for (final id in all)
+      if (installed.contains(id)) id,
+    for (final id in installed)
+      if (!all.contains(id)) id,
+  ];
 }
