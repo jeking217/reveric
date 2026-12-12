@@ -7,7 +7,7 @@
 
 import 'dart:async';
 import 'dart:convert';
-import '../ai/audio/client.dart';
+import '../ai/audio/download.dart';
 import '../../database/app_database.dart';
 import '../../logger/app_logger.dart';
 import '../../models/audio/channels.dart';
@@ -137,7 +137,11 @@ class NarrationService {
     final bytes = result.bytes.isNotEmpty
         ? result.bytes
         : result.url != null
-        ? await downloadAudioOutput(result.url!, abortTrigger: abort)
+        ? await downloadAudioProviderOutput(
+            result.url!,
+            provider: provider,
+            abortTrigger: abort,
+          )
         : result.bytes;
     if (cancelled) {
       throw const AudioException('cancelled');

@@ -11,6 +11,7 @@ import '../models/ai_provider.dart';
 import '../models/audio/channels.dart';
 import '../models/audio/speech.dart';
 import '../services/ai/audio/client.dart';
+import '../services/ai/audio/download.dart';
 import '../services/ai/audio/doubao_tts.dart';
 import '../services/ai/audio/seed.dart';
 import '../services/ai/audio/moss.dart';
@@ -141,9 +142,8 @@ final audioTaskServiceProvider = Provider<AudioTaskService>((ref) {
     library: ref.watch(mediaLibraryServiceProvider),
     invoke: ref.watch(productionAudioInvokeProvider),
     query: ref.watch(productionAudioQueryProvider),
-    download: (provider, url) => provider.type == 'freevideo'
-        ? downloadFreeVideoSpeech(url, provider: provider)
-        : downloadAudioOutput(url, provider: provider),
+    download: (provider, url) =>
+        downloadAudioProviderOutput(url, provider: provider),
     beforeCreate: results.beforeCreate,
     beforeSubmit: results.beforeSubmit,
     recoverSources: results.recover,

@@ -127,8 +127,7 @@ class FreeVideoSpeechClient extends AudioClient {
           'reference': {'file': file},
         },
       if (instruction.isNotEmpty) 'instruction': instruction,
-      if (freeVideoSpeechBackend(resolved.modelId) case final backend?)
-        'backend': backend,
+      'backend': ?freeVideoSpeechBackend(resolved.modelId),
     };
     final submitted = await agent.submit(spec, const Uuid().v4());
     return AudioGenerationResult.pending(submitted.remoteTaskId);
@@ -143,11 +142,14 @@ class FreeVideoSpeechClient extends AudioClient {
       case 'cancelled':
         throw const AudioException('cancelled');
       case 'failed' || 'interrupted':
+        // 引擎的 error 对象可能只有 code 没有 message，原文仍留在 detail 里，
+        // 否则日志只有 `rejected`，无法判断是后端缺失还是显存不足。
         final error = job['error'];
         throw AudioException(
           'rejected',
           statusCode: null,
           providerMessage: error is Map ? _message(error) : null,
+          detail: error?.toString(),
         );
       case 'succeeded':
         final result = job['result'];
