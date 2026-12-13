@@ -189,6 +189,7 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
                     border: Border.all(color: colors.borderSubtle),
                   ),
                   child: Stack(
+                    fit: StackFit.expand,
                     children: [
                       // 输入区自己撑满，底部留出按钮高度，文字不会被按钮压住。
                       Positioned.fill(
