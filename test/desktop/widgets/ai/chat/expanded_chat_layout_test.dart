@@ -1,14 +1,19 @@
-// 职责: 验证展开聊天右侧栏响应式隐藏/缩放、ChatSidePanel 高度分配及 ChatHeader 收起按钮与窗口标题栏避让。
+// 职责: 验证展开聊天右侧栏响应式隐藏/缩放、ChatSidePanel 的分区顺序及 ChatHeader 收起按钮与窗口标题栏避让。
 // 关联文件:
 //   lib/desktop/widgets/ai/chat/expanded_chat_area.dart
 //   lib/desktop/widgets/ai/chat/chat_side_panel.dart
+//   lib/desktop/widgets/ai/chat/production_tasks_panel.dart
 //   lib/desktop/widgets/ai/chat/header.dart
 //   lib/desktop/widgets/desktop_window_frame.dart
 //   assets/translations/en/ai.json
 //   assets/translations/zh-CN/ai.json
+//   assets/translations/en/screenplay.json
 // 遵循的 Rules:
 //   .agents/rules/desktop-window-frame.md
 //   .agents/rules/testing.md
+import 'dart:io';
+
+import 'package:drift/native.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,16 +23,23 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:reveric/desktop/widgets/ai/chat/chat_side_panel.dart';
 import 'package:reveric/desktop/widgets/ai/chat/expanded_chat_area.dart';
 import 'package:reveric/desktop/widgets/ai/chat/header.dart';
+import 'package:reveric/desktop/widgets/ai/chat/production_tasks_panel.dart';
 import 'package:reveric/desktop/widgets/desktop_window_frame.dart';
-import 'package:reveric/shared/database/novel_content_database.dart'
-    show WorkingChange;
+import 'package:reveric/shared/database/app_database.dart';
 import 'package:reveric/shared/localization/merging_asset_loader.dart';
 import 'package:reveric/shared/models/ai_provider.dart';
 import 'package:reveric/shared/models/todo.dart';
 import 'package:reveric/shared/providers/ai_providers.dart'
     show AiChatRuntimeState, AiChatSessionState;
+import 'package:reveric/shared/providers/novel_providers.dart'
+    show appDatabaseProvider;
+import 'package:reveric/shared/providers/production_media.dart'
+    show mediaLibraryServiceProvider;
 import 'package:reveric/shared/providers/settings_providers.dart';
 import 'package:reveric/shared/providers/todo_providers.dart';
+import 'package:reveric/shared/services/production/ffmpeg_runner.dart';
+import 'package:reveric/shared/services/production/library_service.dart';
+import 'package:reveric/shared/services/production/media_service.dart';
 import 'package:reveric/shared/theme/theme.dart';
 import 'package:reveric/shared/widgets/ai/chat/todo_panel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -52,7 +64,7 @@ void main() {
   });
 
   group('resolveExpandedChatSidePanelWidth', () {
-    test('returns null when there is no todo or pending change content', () {
+    test('returns null when the caller reports no side panel content', () {
       expect(
         resolveExpandedChatSidePanelWidth(1400, hasSidePanelContent: false),
         isNull,
@@ -93,47 +105,46 @@ void main() {
     });
   });
 
-  testWidgets(
-    'ChatSidePanel gives full height to TodoPanel without empty split divider',
-    (tester) async {
-      final todos = [createTodo(content: 'Outline Act 1', sessionId: 's1')];
+  testWidgets('ChatSidePanel keeps production tasks above TodoPanel', (
+    tester,
+  ) async {
+    final todos = [createTodo(content: 'Outline Act 1', sessionId: 's1')];
+    final database = AppDatabase.forTest(NativeDatabase.memory());
+    addTearDown(database.close);
+    final library = MediaLibraryService(
+      database,
+      MediaService(FfmpegRunner()),
+      Directory.systemTemp,
+    );
 
-      await tester.pumpWidget(
-        _wrapApp(
-          overrides: [
-            sessionTodosProvider(
-              's1',
-            ).overrideWith(() => _FixedSessionTodos(todos)),
-          ],
-          child: const SizedBox(
-            width: 300,
-            height: 600,
-            child: ChatSidePanel(
-              novelId: 'n1',
-              databasePath: '/tmp/n1.db',
-              changes: <WorkingChange>[],
-              sessionId: 's1',
-            ),
-          ),
+    await tester.pumpWidget(
+      _wrapApp(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(database),
+          mediaLibraryServiceProvider.overrideWithValue(library),
+          sessionTodosProvider(
+            's1',
+          ).overrideWith(() => _FixedSessionTodos(todos)),
+        ],
+        child: const SizedBox(
+          width: 300,
+          height: 600,
+          child: ChatSidePanel(novelId: 'n1', sessionId: 's1'),
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      expect(find.byType(TodoPanel), findsOneWidget);
-      expect(find.text('Outline Act 1'), findsOneWidget);
-      // 侧栏根 Column 仅有顶栏下方 1 条 Divider，不再为缺失的 PendingChanges 画中间空分隔线。
-      final sidePanelColumn = tester.widget<Column>(
-        find
-            .descendant(
-              of: find.byType(ChatSidePanel),
-              matching: find.byType(Column),
-            )
-            .first,
-      );
-      expect(sidePanelColumn.children.whereType<Divider>(), hasLength(1));
-    },
-    timeout: const Timeout(Duration(seconds: 30)),
-  );
+    // 上：制作任务（常驻，不等 Todo 或变更出现）；下：会话 TODO。
+    expect(find.byType(ChatProductionTasksPanel), findsOneWidget);
+    expect(find.byType(TodoPanel), findsOneWidget);
+    expect(find.text('Production tasks'), findsOneWidget);
+    expect(find.text('Outline Act 1'), findsOneWidget);
+    expect(
+      tester.getRect(find.byType(ChatProductionTasksPanel)).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(TodoPanel)).top),
+    );
+  }, timeout: const Timeout(Duration(seconds: 30)));
 
   testWidgets(
     'ChatHeader keeps the view toggle before New conversation and clears window captions',

@@ -613,6 +613,22 @@ abstract final class LocaleKeys {
       'screenplay.production.previewIssueResult';
   static const productionPreviewIssueNoResult =
       'screenplay.production.previewIssueNoResult';
+  static const productionTasksTitle = 'screenplay.production.tasksTitle';
+  static const productionTasksAll = 'screenplay.production.tasksAll';
+  static const productionTasksActive = 'screenplay.production.tasksActive';
+  static const productionTasksDone = 'screenplay.production.tasksDone';
+  static const productionTasksFailed = 'screenplay.production.tasksFailed';
+  static const productionTasksEmpty = 'screenplay.production.tasksEmpty';
+  static const productionTasksCompleted =
+      'screenplay.production.tasksCompleted';
+  static const productionTasksUntitled = 'screenplay.production.tasksUntitled';
+  static const productionTasksEpisode = 'screenplay.production.tasksEpisode';
+  static const productionTasksSubmittedAt =
+      'screenplay.production.tasksSubmittedAt';
+  static const productionTasksFinishedAt =
+      'screenplay.production.tasksFinishedAt';
+  static const productionTasksTranscription =
+      'screenplay.production.tasksTranscription';
   static const productionSceneAll = 'screenplay.production.sceneAll';
   static const productionDirectorStill = 'screenplay.production.directorStill';
   static const productionDirectorMotion =

@@ -1,4 +1,4 @@
-// 职责: 展开模式 AI 聊天区域 — 聊天面板 + 右侧 TODO/待处理变更面板
+// 职责: 展开模式 AI 聊天区域 — 聊天面板 + 常驻右侧制作任务/待办面板
 // 关联文件:
 //   lib/desktop/widgets/ai/chat/panel.dart
 //   lib/shared/services/ai/chat_session_controller.dart
@@ -9,15 +9,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../../../../shared/database/app_database.dart' show Novel;
 
-import '../../../../shared/database/novel_content_database.dart'
-    show WorkingChange;
 import '../../../../shared/models/novel_workspace.dart';
 import '../../../../shared/models/ai_session_mode.dart';
 import '../../../../shared/models/feature_id.dart';
 import '../../../../shared/providers/ai_providers.dart'
     show aiChatSessionProvider;
-import '../../../../shared/providers/todo_providers.dart'
-    show sessionTodosProvider;
 import '../../../../shared/theme/theme.dart';
 import 'panel.dart';
 import 'chat_side_panel.dart';
@@ -32,11 +28,11 @@ const double kExpandedChatMinWidthWithSidePanel = 500;
 const double kExpandedChatSidePanelMinWidth = 260;
 const double kExpandedChatSidePanelWidthFraction = 0.30;
 
-/// 根据展开区域可用宽度与内容状态计算右侧面板宽度。
+/// 根据展开区域可用宽度计算右侧面板宽度。
 ///
-/// 无 Todo 且无待处理变更时返回 `null`（不渲染空面板）；有内容但可用宽度不足以
+/// [hasSidePanelContent] 为 false 返回 `null`（不渲染空面板）；可用宽度不足以
 /// 同时保证聊天列 ≥ 500px 与侧栏 ≥ 260px 时同样返回 `null`，由 [AiChatPanel]
-/// 自动回退为内嵌展示。
+/// 自动回退为内嵌展示。侧栏常驻后调用方恒传 true，宽度不够仍按物理约束隐藏。
 double? resolveExpandedChatSidePanelWidth(
   double availableWidth, {
   required bool hasSidePanelContent,
@@ -97,7 +93,6 @@ class ExpandedChatArea extends ConsumerWidget {
     this.onOpenSessionReference,
     this.onOpenFeature,
     this.headerActionsGestureExclusionKey,
-    required this.pendingAiChanges,
     required this.onCollapse,
   });
 
@@ -142,7 +137,6 @@ class ExpandedChatArea extends ConsumerWidget {
   /// 注册在页面根 [DesktopWindowFrame.titleBarGestureExclusionKeys] 中的 key，
   /// 防止双击聊天顶栏操作按钮触发窗口最大化。
   final GlobalKey? headerActionsGestureExclusionKey;
-  final List<WorkingChange> pendingAiChanges;
   final VoidCallback onCollapse;
 
   @override
@@ -154,22 +148,17 @@ class ExpandedChatArea extends ConsumerWidget {
       ).select((session) => session.sessionId),
     );
     final effectiveSessionId = persistedSessionId ?? activeSessionId;
-    final hasTodos = ref.watch(
-      sessionTodosProvider(
-        effectiveSessionId,
-      ).select((async) => async.asData?.value.isNotEmpty ?? false),
-    );
-    final hasChanges = databasePath != null && pendingAiChanges.isNotEmpty;
-    final hasSidePanelContent = hasTodos || hasChanges;
 
     return _ExpandedChatMotion(
       onCollapse: onCollapse,
       builder: (context, animatedCollapse) {
         return LayoutBuilder(
           builder: (context, constraints) {
+            // 右侧面板常驻：制作任务是展开对话时最该盯着的进度，不再等有
+            // TODO 或待处理变更才出现，也不因为清理完就消失。
             final sidePanelWidth = resolveExpandedChatSidePanelWidth(
               constraints.maxWidth,
-              hasSidePanelContent: hasSidePanelContent,
+              hasSidePanelContent: true,
             );
             final showSidePanel = sidePanelWidth != null;
 
@@ -226,7 +215,6 @@ class ExpandedChatArea extends ConsumerWidget {
                       child: ChatSidePanel(
                         novelId: novel.id,
                         databasePath: databasePath,
-                        changes: pendingAiChanges,
                         sessionId: effectiveSessionId,
                       ),
                     ),

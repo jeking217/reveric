@@ -250,6 +250,33 @@ class GenerationTaskDao extends DatabaseAccessor<AppDatabase>
         .watch();
   }
 
+  /// 作品级的任务流：只挑消息类制作任务（图片/视频/语音），按提交顺序倒序。
+  ///
+  /// 侧栏「制作任务」看的是整部作品，不按片段过滤；转写不是制作任务，
+  /// 调用方选 [kinds] 时不要带上它。
+  Stream<List<GenerationTask>> watchNovel(
+    String novelId, {
+    Set<GenerationKind>? kinds,
+    int limit = 60,
+  }) {
+    if (novelId.trim().isEmpty) {
+      throw ArgumentError.value(novelId, 'novelId');
+    }
+    final query = select(generationTasks)
+      ..where(
+        (t) =>
+            t.novelId.equals(novelId) & t.deletedAt.equals(notDeletedSentinel),
+      )
+      ..orderBy([
+        (t) => OrderingTerm.desc(const CustomExpression<int>('rowid')),
+      ])
+      ..limit(limit);
+    if (kinds != null && kinds.isNotEmpty) {
+      query.where((t) => t.kind.isInValues(kinds));
+    }
+    return query.watch();
+  }
+
   /// 资产登记和任务完成共用事务；失败回滚，取消后的迟到结果不会入库。
   Future<String?> completeResult(
     String id,

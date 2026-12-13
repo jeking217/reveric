@@ -30,16 +30,24 @@ typedef ProductionPreviewTarget = ({
 ///
 /// 传入同列表里已采用结果的片段即可用底部按钮前后切换；没有提示词的片段
 /// （人物/地点肖像这类由档案组装的）只当普通预览，不给空输入框。
+///
+/// [followAdopted] 为 true 时跟随片段采用的素材（列表页语义）；从任务面板
+/// 打开某一条生成结果时传 false，窗口停留在用户点开的那份结果上。
 Future<void> previewProductionClip(
   BuildContext context, {
   required ProductionCanvasService service,
   required List<ProductionPreviewTarget> targets,
   required int index,
+  bool followAdopted = true,
 }) {
   return showDialog<void>(
     context: context,
-    builder: (_) =>
-        _ClipPreviewFlow(service: service, targets: targets, index: index),
+    builder: (_) => _ClipPreviewFlow(
+      service: service,
+      targets: targets,
+      index: index,
+      followAdopted: followAdopted,
+    ),
   );
 }
 
@@ -49,10 +57,12 @@ class _ClipPreviewFlow extends StatefulWidget {
     required this.service,
     required this.targets,
     required this.index,
+    required this.followAdopted,
   });
   final ProductionCanvasService service;
   final List<ProductionPreviewTarget> targets;
   final int index;
+  final bool followAdopted;
 
   @override
   State<_ClipPreviewFlow> createState() => _ClipPreviewFlowState();
@@ -93,8 +103,13 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
   }
 
   /// 片段采用了新结果就换素材；窗口不关，用户能直接看到生成完的这一条。
+  ///
+  /// 任务面板点开的是一条具体结果，不跟随采用状态，免得看着看着被换成别的素材。
   void _watchAdopted() {
     unawaited(_clipWatch?.cancel());
+    if (!widget.followAdopted) {
+      return;
+    }
     final clipId = _targets[_index].clip.id;
     _clipWatch =
         (widget.service.db.select(widget.service.db.productionClips)

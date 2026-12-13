@@ -4797,21 +4797,6 @@ class NovelEditorPage extends HookConsumerWidget {
                   ),
                   _EditorAiChatExpandedSelection() => Consumer(
                     builder: (context, ref, _) {
-                      // pendingAiChanges 只在 expanded chat（编辑器不挂载）使用，
-                      // 在此局部订阅 workingChanges，避免顶层 NovelEditorPage 因工具
-                      // 写入而整体重建、连坐 ChapterEditor。
-                      final currentSessionId = activeAiSessionId.value;
-                      final pendingAiChanges =
-                          (ref
-                              .watch(
-                                sessionChangesProvider(
-                                  databasePath,
-                                  currentSessionId,
-                                ),
-                              )
-                              .asData
-                              ?.value ??
-                          const <WorkingChange>[]);
                       if (chatPanelSessionId == null) {
                         return buildChatLoading();
                       }
@@ -4875,10 +4860,6 @@ class NovelEditorPage extends HookConsumerWidget {
                         onOpenSessionReference: openSessionReference,
 
                         onOpenFeature: openFeatureFromChat,
-                        // agent turn 未完成时不展示待处理变更摘要，等本轮结束再显示。
-                        pendingAiChanges: isAgentEditing.value
-                            ? const <WorkingChange>[]
-                            : pendingAiChanges,
                       );
                     },
                   ),
