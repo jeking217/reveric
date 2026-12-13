@@ -188,7 +188,8 @@ class ProductionDialogueService {
             '按出现顺序输出 JSON 数组，每项形如 '
             '{"character":"说话人","text":"台词内容"}。'
             '说话人只填写提示词里明确出现的人名；画外音、旁白、无法确定说话人时'
-            'character 填空字符串。只输出 JSON，不要解释，不要补充提示词里没有的台词。'
+            'character 填空字符串。只输出 JSON 数组，不要解释，不要补充提示词里没有的台词；'
+            '这一镜确实没有台词时输出 []。'
             '${includeScene ? '场次对白只作参考，不要整段抄进结果。' : ''}',
       ),
       AiMessage.user(
