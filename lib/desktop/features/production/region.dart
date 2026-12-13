@@ -1215,6 +1215,34 @@ class ProductionCanvasRegion extends HookConsumerWidget {
                         segments: clips,
                         onOpen: select,
                         taskActions: taskActions,
+                        sceneTags: [
+                          for (final scene in scenes)
+                            (
+                              id: scene.id,
+                              label: [
+                                screenplaySceneLabel(context, scene),
+                                screenplaySceneTitle(
+                                  context,
+                                  scene,
+                                  locationNames: locationNames,
+                                ),
+                              ].where((part) => part.isNotEmpty).join(' '),
+                            ),
+                        ],
+                        selectedSceneId: workspace?.sceneId,
+                        // 列表里点场次分组：只改左栏高亮，不切视图、不平移画布。
+                        onSelectScene: (sceneId) {
+                          final provider =
+                              screenplayWorkspaceStateControllerProvider(
+                                novel.id,
+                                path,
+                              );
+                          ref
+                              .read(provider.notifier)
+                              .update(
+                                ref.read(provider).copyWith(sceneId: sceneId),
+                              );
+                        },
                       )
                     : ProductionHistoryActions(
                         history: history,

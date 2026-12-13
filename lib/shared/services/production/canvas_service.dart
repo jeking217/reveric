@@ -49,6 +49,7 @@ import 'library_service.dart';
 import 'group_service.dart';
 export 'group_service.dart';
 import 'ffmpeg_runner.dart';
+import 'issue_service.dart';
 import 'media_file.dart';
 import 'voices.dart';
 export 'media_file.dart';
@@ -94,6 +95,7 @@ class ProductionCanvasService {
   final String novelId;
   NovelContentDatabase get db => shots.database;
   late final groups = ProductionGroupService(shots);
+  late final issues = ProductionIssueService(db);
 
   /// [id] 是风格引用：`preset:<slug>` 解析内置预设，其他值按自定义风格 ID 查询。
   Future<ProductionStylePrompt> requireStyle(String id) async {

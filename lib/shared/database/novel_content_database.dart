@@ -67,6 +67,7 @@ import 'novel_content_daos/novel_state_dao.dart';
 import 'novel_content_daos/novel_state_snapshot_dao.dart';
 import 'novel_content_daos/outline_dao.dart';
 import 'novel_content_daos/production_dialogue_dao.dart';
+import 'novel_content_daos/production_issue_dao.dart';
 import 'novel_content_daos/screenplay_dao.dart';
 import 'novel_content_daos/editing_dao.dart';
 import 'novel_content_daos/working_change_dao.dart';
@@ -1528,6 +1529,33 @@ class ProductionClipDialogues extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// 片段问题记录：预览窗口里提交的问题先入库，等智能体处理后再写回结论。
+///
+/// [status] 是处理流程的唯一状态位：提交即 pending，智能体处理中 processing，
+/// 处理完 resolved / failed；[result] 存这次处理的结论信息。
+@DataClassName('ProductionClipIssueRow')
+class ProductionClipIssues extends Table {
+  TextColumn get id => text()();
+  TextColumn get clipId => text()();
+
+  /// 问题原文，用户提交时填写的描述。
+  TextColumn get content => text().withDefault(const Constant(''))();
+
+  /// 处理状态：pending 待处理、processing 处理中、resolved 已处理、failed 处理失败。
+  TextColumn get status => text().withDefault(const Constant('pending'))();
+
+  /// 智能体处理结论；未处理或失败时为说明文字。
+  TextColumn get result => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get updatedAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get deletedAt =>
+      dateTime().customConstraint('NOT NULL DEFAULT 0')();
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DataClassName('ProductionClipRow')
 class ProductionClips extends Table {
   /// 数组顺序即参考顺序；node 输入派生连线，asset 输入不创建画布节点。
@@ -1611,6 +1639,7 @@ class ProductionClips extends Table {
     ScreenplaySceneElements,
     ProductionClips,
     ProductionClipDialogues,
+    ProductionClipIssues,
   ],
   daos: [
     CharacterProfileDao,
@@ -1630,6 +1659,7 @@ class ProductionClips extends Table {
     ScreenplayDao,
     EditingDao,
     ProductionDialogueDao,
+    ProductionIssueDao,
   ],
 )
 class NovelContentDatabase extends _$NovelContentDatabase {
@@ -1695,7 +1725,7 @@ class NovelContentDatabase extends _$NovelContentDatabase {
 
   late final chapterDao = ChapterDao(this);
 
-  static const currentSchemaVersion = 4;
+  static const currentSchemaVersion = 5;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -1716,6 +1746,10 @@ class NovelContentDatabase extends _$NovelContentDatabase {
       if (from < 4) {
         await migrator.createTable(productionClipDialogues);
         await createProductionClipDialoguesIndex(migrator.database);
+      }
+      if (from < 5) {
+        await migrator.createTable(productionClipIssues);
+        await createProductionClipIssuesIndex(migrator.database);
       }
     },
     onCreate: (migrator) async {

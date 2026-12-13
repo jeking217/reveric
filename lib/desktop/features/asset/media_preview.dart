@@ -50,6 +50,14 @@ const _controlsGutter = 56.0;
 /// 音频画面矮，详情面板至少给到这个高度，台词才不用挤着看。
 const _detailMinHeight = 440.0;
 
+/// 详情面板下方的问题反馈区，固定高度；有它时媒体高度让出这块空间。
+const _footerHeight = 176.0;
+const _footerGap = 12.0;
+
+/// 弹窗相对窗口留出的边距，以及头部与内边距等固定开销，用于给底部面板预留空间。
+const _windowInset = 96.0;
+const _chromeExtent = 108.0;
+
 class MediaPreviewDialog extends HookConsumerWidget {
   MediaPreviewDialog({
     super.key,
@@ -57,6 +65,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
     required this.pathResolver,
     this.clipboard,
     this.detail,
+    this.footer,
   }) : path = asset.path!,
        type = asset.type,
        name = asset.name,
@@ -72,6 +81,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
     this.temporary = false,
     this.clipboard,
     this.detail,
+    this.footer,
   });
   final String path;
   final String type;
@@ -86,6 +96,9 @@ class MediaPreviewDialog extends HookConsumerWidget {
 
   /// 媒体右侧的详情面板（制作片段用来改提示词、看台词）；为 null 时只显示媒体。
   final Widget? detail;
+
+  /// 媒体与详情下方的整行区域（制作片段用来提交问题、看问题记录）。
+  final Widget? footer;
 
   /// 必选路径解析器，避免隐式耦合全局素材库，便于画廊沙箱与测试隔离。
   final MediaPathResolver pathResolver;
@@ -186,10 +199,18 @@ class MediaPreviewDialog extends HookConsumerWidget {
       RevericSizes.mediaPreviewMaxWidth,
       screen.width * 0.8 - detailGutter,
     );
-    final maxHeight = math.min(
-      RevericSizes.mediaPreviewMaxHeight,
-      screen.height * 0.6,
-    );
+    // 底部挂问题面板时先把它和固定开销从窗口高度里扣掉，媒体再按剩余空间收。
+    final footerExtent = footer == null ? 0.0 : _footerHeight + _footerGap;
+    final availableHeight = screen.height - _windowInset;
+    final maxHeight = footer == null
+        ? math.min(RevericSizes.mediaPreviewMaxHeight, screen.height * 0.6)
+        : math.min(
+            RevericSizes.mediaPreviewMaxHeight,
+            math.max(
+              200.0,
+              availableHeight - _chromeExtent - footerExtent - _controlsGutter,
+            ),
+          );
     var mediaHeight = isImage || isVideo
         ? maxHeight
         : RevericSizes.mediaPreviewAudioHeight;
@@ -414,17 +435,41 @@ class MediaPreviewDialog extends HookConsumerWidget {
                         Expanded(child: mediaColumn),
                         const SizedBox(width: RevericSpacing.lg),
                         // 详情面板与媒体列等高：内容超出就在面板内部滚动。
-                        // 音频画面矮，面板单独给到可读高度，不跟着画面一起压扁。
+                        // 音频画面矮，面板单独给到可读高度，不跟着画面一起压扁；
+                        // 有底部面板时再按窗口剩余高度封顶，整窗不出现滚动条。
                         SizedBox(
                           width: _detailWidth,
-                          height: math.max(
-                            mediaHeight + _controlsGutter,
-                            math.min(_detailMinHeight, screen.height * 0.55),
-                          ),
+                          height: footer == null
+                              ? math.max(
+                                  mediaHeight + _controlsGutter,
+                                  math.min(
+                                    _detailMinHeight,
+                                    screen.height * 0.55,
+                                  ),
+                                )
+                              : math.min(
+                                  math.max(
+                                    mediaHeight + _controlsGutter,
+                                    math.min(
+                                      _detailMinHeight,
+                                      screen.height * 0.55,
+                                    ),
+                                  ),
+                                  math.max(
+                                    260.0,
+                                    availableHeight -
+                                        _chromeExtent -
+                                        footerExtent,
+                                  ),
+                                ),
                           child: detail,
                         ),
                       ],
                     ),
+                  if (footer case final footerWidget?) ...[
+                    const SizedBox(height: _footerGap),
+                    SizedBox(height: _footerHeight, child: footerWidget),
+                  ],
                 ],
               ),
             );

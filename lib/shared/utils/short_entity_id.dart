@@ -48,6 +48,7 @@ enum ShortEntityIdType {
   productionClip,
   productionDialogue,
   productionInput,
+  productionIssue,
   generationTask,
 }
 
@@ -84,6 +85,7 @@ const Map<ShortEntityIdType, String> shortEntityIdPrefixes = {
   ShortEntityIdType.productionClip: 'clip',
   ShortEntityIdType.productionDialogue: 'dlg',
   ShortEntityIdType.productionInput: 'inp',
+  ShortEntityIdType.productionIssue: 'iss',
   ShortEntityIdType.generationTask: 'gen',
 };
 

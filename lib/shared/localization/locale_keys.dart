@@ -550,10 +550,60 @@ abstract final class LocaleKeys {
       'screenplay.production.previewDialogueExtractFailed';
   static const productionPreviewDialogueNoPrompt =
       'screenplay.production.previewDialogueNoPrompt';
-  static const productionPreviewExpand =
-      'screenplay.production.previewExpand';
+  static const productionPreviewExpand = 'screenplay.production.previewExpand';
   static const productionPreviewExpandHint =
       'screenplay.production.previewExpandHint';
+  static const productionPreviewDialogueSync =
+      'screenplay.production.previewDialogueSync';
+  static const productionPreviewDialogueSynced =
+      'screenplay.production.previewDialogueSynced';
+  static const productionPreviewDialogueSyncFailed =
+      'screenplay.production.previewDialogueSyncFailed';
+  static const productionPreviewIssueFeedback =
+      'screenplay.production.previewIssueFeedback';
+  static const productionPreviewIssueFeedbackHint =
+      'screenplay.production.previewIssueFeedbackHint';
+  static const productionPreviewIssueSubmit =
+      'screenplay.production.previewIssueSubmit';
+  static const productionPreviewIssueSubmitted =
+      'screenplay.production.previewIssueSubmitted';
+  static const productionPreviewIssueRecords =
+      'screenplay.production.previewIssueRecords';
+  static const productionPreviewIssueEmpty =
+      'screenplay.production.previewIssueEmpty';
+  static const productionPreviewIssueIndex =
+      'screenplay.production.previewIssueIndex';
+  static const productionPreviewIssueSummary =
+      'screenplay.production.previewIssueSummary';
+  static const productionPreviewIssueStatus =
+      'screenplay.production.previewIssueStatus';
+  static const productionPreviewIssueAction =
+      'screenplay.production.previewIssueAction';
+  static const productionPreviewIssueHandle =
+      'screenplay.production.previewIssueHandle';
+  static const productionPreviewIssueView =
+      'screenplay.production.previewIssueView';
+  static const productionPreviewIssueRetry =
+      'screenplay.production.previewIssueRetry';
+  static const productionPreviewIssuePending =
+      'screenplay.production.previewIssuePending';
+  static const productionPreviewIssueProcessing =
+      'screenplay.production.previewIssueProcessing';
+  static const productionPreviewIssueResolved =
+      'screenplay.production.previewIssueResolved';
+  static const productionPreviewIssueFailed =
+      'screenplay.production.previewIssueFailed';
+  static const productionPreviewIssueNoAi =
+      'screenplay.production.previewIssueNoAi';
+  static const productionPreviewIssueDetailTitle =
+      'screenplay.production.previewIssueDetailTitle';
+  static const productionPreviewIssueContent =
+      'screenplay.production.previewIssueContent';
+  static const productionPreviewIssueResult =
+      'screenplay.production.previewIssueResult';
+  static const productionPreviewIssueNoResult =
+      'screenplay.production.previewIssueNoResult';
+  static const productionSceneAll = 'screenplay.production.sceneAll';
   static const productionDirectorStill = 'screenplay.production.directorStill';
   static const productionDirectorMotion =
       'screenplay.production.directorMotion';

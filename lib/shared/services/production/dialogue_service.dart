@@ -140,6 +140,25 @@ class ProductionDialogueService {
     AiClient aiClient,
     ProductionClipRow clip,
   ) async {
+    return _requestAi(aiClient, clip, includeScene: false);
+  }
+
+  /// 手动同步：连所属场次的对白一起交给智能体，重新提取这一段的台词。
+  ///
+  /// 用于预览里发现台词不对时人工纠正 —— 提示词与场次剧本都是依据，
+  /// 但最终只保留这一段镜头能听到的台词。
+  Future<List<ProductionDialogueLine>> syncWithAi(
+    AiClient aiClient,
+    ProductionClipRow clip,
+  ) async {
+    return _requestAi(aiClient, clip, includeScene: true);
+  }
+
+  Future<List<ProductionDialogueLine>> _requestAi(
+    AiClient aiClient,
+    ProductionClipRow clip, {
+    required bool includeScene,
+  }) async {
     if (!aiClient.isInitialized) {
       throw StateError(
         'Dialogue extraction requires an initialized AI client.',
@@ -149,6 +168,15 @@ class ProductionDialogueService {
         .map((profile) => profile.name.trim())
         .where((name) => name.isNotEmpty)
         .toList(growable: false);
+    final sceneLines = includeScene && clip.kind == 'video'
+        ? sceneDialogueLines(
+            await _sceneElements(clip.sceneId),
+            await _characterNames(),
+          )
+        : const <ProductionDialogueLine>[];
+    final sceneText = sceneLines
+        .map((line) => '${line.character ?? '未标注'}：${line.text}')
+        .join('\n');
     final response = await aiClient.chatCompletionDetached([
       AiMessage.system(
         id: 'dialogue_extract_sys',
@@ -157,12 +185,14 @@ class ProductionDialogueService {
             '按出现顺序输出 JSON 数组，每项形如 '
             '{"character":"说话人","text":"台词内容"}。'
             '说话人只填写提示词里明确出现的人名；画外音、旁白、无法确定说话人时'
-            'character 填空字符串。只输出 JSON，不要解释，不要补充提示词里没有的台词。',
+            'character 填空字符串。只输出 JSON，不要解释，不要补充提示词里没有的台词。'
+            '${includeScene ? '场次对白只作参考，不要整段抄进结果。' : ''}',
       ),
       AiMessage.user(
         id: 'dialogue_extract_usr',
         content:
             '${cast.isEmpty ? '' : '本场角色：${cast.join('、')}\n'}'
+            '${sceneText.isEmpty ? '' : '场次对白参考：\n$sceneText\n'}'
             '镜头提示词：\n${clip.prompt}',
       ),
     ], timeout: const Duration(seconds: 40));

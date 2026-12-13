@@ -104,6 +104,9 @@ List<CanvasNode> sortProductionGrid(
     });
 }
 
+/// 列表顶部的场次分组标签：id 与显示名由宿主按当前集算好。
+typedef ProductionSceneTag = ({String id, String label});
+
 class ProductionNodeGrid extends HookWidget {
   const ProductionNodeGrid({
     super.key,
@@ -112,12 +115,22 @@ class ProductionNodeGrid extends HookWidget {
     required this.segments,
     required this.onOpen,
     this.taskActions,
+    this.sceneTags = const [],
+    this.selectedSceneId,
+    this.onSelectScene,
   });
   final ProductionCanvasService service;
   final String canvasId;
   final List<ProductionClipRow> segments;
   final ValueChanged<CanvasNode> onOpen;
   final ProductionTaskActions? taskActions;
+
+  /// 当前集的场次分组；为空时不显示分组标签。
+  final List<ProductionSceneTag> sceneTags;
+
+  /// 左栏当前选中的场次，变化时列表自动切到这一场。
+  final String? selectedSceneId;
+  final ValueChanged<String>? onSelectScene;
   @override
   Widget build(BuildContext context) {
     final nodes = useStream(
@@ -150,6 +163,20 @@ class ProductionNodeGrid extends HookWidget {
       for (final asset in assets.data ?? <AssetRow>[]) asset.id: asset,
     };
     final filter = useState('character');
+    // null = 全部场次；只影响「分镜」类别。
+    final sceneFilter = useState<String?>(null);
+    final lastScene = useRef(selectedSceneId);
+    useEffect(() {
+      final sceneId = selectedSceneId;
+      if (sceneId == null || sceneId == lastScene.value) {
+        return null;
+      }
+      lastScene.value = sceneId;
+      // 左栏点场次：直接切到该场的分镜，等价于在这里点分组标签。
+      sceneFilter.value = sceneId;
+      filter.value = 'segment';
+      return null;
+    }, [selectedSceneId]);
     final byId = {
       for (final clip in clips.data ?? <ProductionClipRow>[]) clip.id: clip,
     };
@@ -162,9 +189,35 @@ class ProductionNodeGrid extends HookWidget {
       byId,
       segments,
     );
-    final visible = sorted
-        .where((n) => productionGridKind(n, byId[n.clipId]) == filter.value)
-        .toList();
+    String? sceneOf(CanvasNode node) => byId[node.clipId]?.sceneId;
+    final segmentCounts = <String, int>{};
+    for (final node in sorted) {
+      if (productionGridKind(node, byId[node.clipId]) != 'segment') {
+        continue;
+      }
+      final sceneId = sceneOf(node);
+      if (sceneId == null) {
+        continue;
+      }
+      segmentCounts.update(sceneId, (count) => count + 1, ifAbsent: () => 1);
+    }
+    final sceneTags = [
+      for (final tag in this.sceneTags)
+        if (segmentCounts[tag.id] != null) tag,
+    ];
+    // 切集后旧的场次过滤不再存在，按「全部场次」处理。
+    final activeScene = sceneTags.any((tag) => tag.id == sceneFilter.value)
+        ? sceneFilter.value
+        : null;
+    final visible = sorted.where((n) {
+      final kind = productionGridKind(n, byId[n.clipId]);
+      if (kind != filter.value) {
+        return false;
+      }
+      return activeScene == null ||
+          kind != 'segment' ||
+          sceneOf(n) == activeScene;
+    }).toList();
     final filters = {
       'character': LocaleKeys.productionCharacter,
       'location': LocaleKeys.productionLocation,
@@ -201,6 +254,49 @@ class ProductionNodeGrid extends HookWidget {
             ),
           ),
         ),
+        if (filter.value == 'segment' && sceneTags.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              RevericSpacing.lg,
+              0,
+              RevericSpacing.lg,
+              RevericSpacing.lg,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    RevericFilterChip(
+                      label: context.t(LocaleKeys.productionSceneAll),
+                      count: sorted
+                          .where(
+                            (n) =>
+                                productionGridKind(n, byId[n.clipId]) ==
+                                'segment',
+                          )
+                          .length,
+                      selected: activeScene == null,
+                      onTap: () => sceneFilter.value = null,
+                    ),
+                    for (final tag in sceneTags) ...[
+                      const SizedBox(width: RevericSpacing.sm),
+                      RevericFilterChip(
+                        label: tag.label,
+                        count: segmentCounts[tag.id],
+                        selected: activeScene == tag.id,
+                        onTap: () {
+                          sceneFilter.value = tag.id;
+                          onSelectScene?.call(tag.id);
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
         Expanded(
           child: nodes.hasError || clips.hasError
               ? Center(child: Text(context.t(LocaleKeys.productionFailed)))

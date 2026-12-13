@@ -24226,6 +24226,509 @@ class ProductionClipDialoguesCompanion
   }
 }
 
+class $ProductionClipIssuesTable extends ProductionClipIssues
+    with TableInfo<$ProductionClipIssuesTable, ProductionClipIssueRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProductionClipIssuesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _clipIdMeta = const VerificationMeta('clipId');
+  @override
+  late final GeneratedColumn<String> clipId = GeneratedColumn<String>(
+    'clip_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _resultMeta = const VerificationMeta('result');
+  @override
+  late final GeneratedColumn<String> result = GeneratedColumn<String>(
+    'result',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now(),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now(),
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0',
+    defaultValue: const CustomExpression('0'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    clipId,
+    content,
+    status,
+    result,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'production_clip_issues';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProductionClipIssueRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('clip_id')) {
+      context.handle(
+        _clipIdMeta,
+        clipId.isAcceptableOrUnknown(data['clip_id']!, _clipIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_clipIdMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('result')) {
+      context.handle(
+        _resultMeta,
+        result.isAcceptableOrUnknown(data['result']!, _resultMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ProductionClipIssueRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProductionClipIssueRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      clipId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}clip_id'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      result: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}result'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ProductionClipIssuesTable createAlias(String alias) {
+    return $ProductionClipIssuesTable(attachedDatabase, alias);
+  }
+}
+
+class ProductionClipIssueRow extends DataClass
+    implements Insertable<ProductionClipIssueRow> {
+  final String id;
+  final String clipId;
+
+  /// 问题原文，用户提交时填写的描述。
+  final String content;
+
+  /// 处理状态：pending 待处理、processing 处理中、resolved 已处理、failed 处理失败。
+  final String status;
+
+  /// 智能体处理结论；未处理或失败时为说明文字。
+  final String result;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime deletedAt;
+  const ProductionClipIssueRow({
+    required this.id,
+    required this.clipId,
+    required this.content,
+    required this.status,
+    required this.result,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['clip_id'] = Variable<String>(clipId);
+    map['content'] = Variable<String>(content);
+    map['status'] = Variable<String>(status);
+    map['result'] = Variable<String>(result);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['deleted_at'] = Variable<DateTime>(deletedAt);
+    return map;
+  }
+
+  ProductionClipIssuesCompanion toCompanion(bool nullToAbsent) {
+    return ProductionClipIssuesCompanion(
+      id: Value(id),
+      clipId: Value(clipId),
+      content: Value(content),
+      status: Value(status),
+      result: Value(result),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: Value(deletedAt),
+    );
+  }
+
+  factory ProductionClipIssueRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProductionClipIssueRow(
+      id: serializer.fromJson<String>(json['id']),
+      clipId: serializer.fromJson<String>(json['clipId']),
+      content: serializer.fromJson<String>(json['content']),
+      status: serializer.fromJson<String>(json['status']),
+      result: serializer.fromJson<String>(json['result']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'clipId': serializer.toJson<String>(clipId),
+      'content': serializer.toJson<String>(content),
+      'status': serializer.toJson<String>(status),
+      'result': serializer.toJson<String>(result),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime>(deletedAt),
+    };
+  }
+
+  ProductionClipIssueRow copyWith({
+    String? id,
+    String? clipId,
+    String? content,
+    String? status,
+    String? result,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    DateTime? deletedAt,
+  }) => ProductionClipIssueRow(
+    id: id ?? this.id,
+    clipId: clipId ?? this.clipId,
+    content: content ?? this.content,
+    status: status ?? this.status,
+    result: result ?? this.result,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt ?? this.deletedAt,
+  );
+  ProductionClipIssueRow copyWithCompanion(ProductionClipIssuesCompanion data) {
+    return ProductionClipIssueRow(
+      id: data.id.present ? data.id.value : this.id,
+      clipId: data.clipId.present ? data.clipId.value : this.clipId,
+      content: data.content.present ? data.content.value : this.content,
+      status: data.status.present ? data.status.value : this.status,
+      result: data.result.present ? data.result.value : this.result,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProductionClipIssueRow(')
+          ..write('id: $id, ')
+          ..write('clipId: $clipId, ')
+          ..write('content: $content, ')
+          ..write('status: $status, ')
+          ..write('result: $result, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    clipId,
+    content,
+    status,
+    result,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProductionClipIssueRow &&
+          other.id == this.id &&
+          other.clipId == this.clipId &&
+          other.content == this.content &&
+          other.status == this.status &&
+          other.result == this.result &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class ProductionClipIssuesCompanion
+    extends UpdateCompanion<ProductionClipIssueRow> {
+  final Value<String> id;
+  final Value<String> clipId;
+  final Value<String> content;
+  final Value<String> status;
+  final Value<String> result;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime> deletedAt;
+  final Value<int> rowid;
+  const ProductionClipIssuesCompanion({
+    this.id = const Value.absent(),
+    this.clipId = const Value.absent(),
+    this.content = const Value.absent(),
+    this.status = const Value.absent(),
+    this.result = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProductionClipIssuesCompanion.insert({
+    required String id,
+    required String clipId,
+    this.content = const Value.absent(),
+    this.status = const Value.absent(),
+    this.result = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       clipId = Value(clipId);
+  static Insertable<ProductionClipIssueRow> custom({
+    Expression<String>? id,
+    Expression<String>? clipId,
+    Expression<String>? content,
+    Expression<String>? status,
+    Expression<String>? result,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (clipId != null) 'clip_id': clipId,
+      if (content != null) 'content': content,
+      if (status != null) 'status': status,
+      if (result != null) 'result': result,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProductionClipIssuesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? clipId,
+    Value<String>? content,
+    Value<String>? status,
+    Value<String>? result,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return ProductionClipIssuesCompanion(
+      id: id ?? this.id,
+      clipId: clipId ?? this.clipId,
+      content: content ?? this.content,
+      status: status ?? this.status,
+      result: result ?? this.result,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (clipId.present) {
+      map['clip_id'] = Variable<String>(clipId.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (result.present) {
+      map['result'] = Variable<String>(result.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProductionClipIssuesCompanion(')
+          ..write('id: $id, ')
+          ..write('clipId: $clipId, ')
+          ..write('content: $content, ')
+          ..write('status: $status, ')
+          ..write('result: $result, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$NovelContentDatabase extends GeneratedDatabase {
   _$NovelContentDatabase(QueryExecutor e) : super(e);
   $NovelContentDatabaseManager get managers =>
@@ -24283,6 +24786,8 @@ abstract class _$NovelContentDatabase extends GeneratedDatabase {
   );
   late final $ProductionClipDialoguesTable productionClipDialogues =
       $ProductionClipDialoguesTable(this);
+  late final $ProductionClipIssuesTable productionClipIssues =
+      $ProductionClipIssuesTable(this);
   late final CharacterProfileDao characterProfileDao = CharacterProfileDao(
     this as NovelContentDatabase,
   );
@@ -24321,6 +24826,9 @@ abstract class _$NovelContentDatabase extends GeneratedDatabase {
   late final EditingDao editingDao = EditingDao(this as NovelContentDatabase);
   late final ProductionDialogueDao productionDialogueDao =
       ProductionDialogueDao(this as NovelContentDatabase);
+  late final ProductionIssueDao productionIssueDao = ProductionIssueDao(
+    this as NovelContentDatabase,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -24361,6 +24869,7 @@ abstract class _$NovelContentDatabase extends GeneratedDatabase {
     screenplaySceneElements,
     productionClips,
     productionClipDialogues,
+    productionClipIssues,
   ];
 }
 
@@ -36696,6 +37205,291 @@ typedef $$ProductionClipDialoguesTableProcessedTableManager =
       ProductionClipDialogueRow,
       PrefetchHooks Function()
     >;
+typedef $$ProductionClipIssuesTableCreateCompanionBuilder =
+    ProductionClipIssuesCompanion Function({
+      required String id,
+      required String clipId,
+      Value<String> content,
+      Value<String> status,
+      Value<String> result,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$ProductionClipIssuesTableUpdateCompanionBuilder =
+    ProductionClipIssuesCompanion Function({
+      Value<String> id,
+      Value<String> clipId,
+      Value<String> content,
+      Value<String> status,
+      Value<String> result,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$ProductionClipIssuesTableFilterComposer
+    extends Composer<_$NovelContentDatabase, $ProductionClipIssuesTable> {
+  $$ProductionClipIssuesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get clipId => $composableBuilder(
+    column: $table.clipId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get result => $composableBuilder(
+    column: $table.result,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProductionClipIssuesTableOrderingComposer
+    extends Composer<_$NovelContentDatabase, $ProductionClipIssuesTable> {
+  $$ProductionClipIssuesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get clipId => $composableBuilder(
+    column: $table.clipId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get result => $composableBuilder(
+    column: $table.result,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProductionClipIssuesTableAnnotationComposer
+    extends Composer<_$NovelContentDatabase, $ProductionClipIssuesTable> {
+  $$ProductionClipIssuesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get clipId =>
+      $composableBuilder(column: $table.clipId, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get result =>
+      $composableBuilder(column: $table.result, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$ProductionClipIssuesTableTableManager
+    extends
+        RootTableManager<
+          _$NovelContentDatabase,
+          $ProductionClipIssuesTable,
+          ProductionClipIssueRow,
+          $$ProductionClipIssuesTableFilterComposer,
+          $$ProductionClipIssuesTableOrderingComposer,
+          $$ProductionClipIssuesTableAnnotationComposer,
+          $$ProductionClipIssuesTableCreateCompanionBuilder,
+          $$ProductionClipIssuesTableUpdateCompanionBuilder,
+          (
+            ProductionClipIssueRow,
+            BaseReferences<
+              _$NovelContentDatabase,
+              $ProductionClipIssuesTable,
+              ProductionClipIssueRow
+            >,
+          ),
+          ProductionClipIssueRow,
+          PrefetchHooks Function()
+        > {
+  $$ProductionClipIssuesTableTableManager(
+    _$NovelContentDatabase db,
+    $ProductionClipIssuesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProductionClipIssuesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProductionClipIssuesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ProductionClipIssuesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> clipId = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> result = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProductionClipIssuesCompanion(
+                id: id,
+                clipId: clipId,
+                content: content,
+                status: status,
+                result: result,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String clipId,
+                Value<String> content = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> result = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProductionClipIssuesCompanion.insert(
+                id: id,
+                clipId: clipId,
+                content: content,
+                status: status,
+                result: result,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $ProductionClipIssuesTable,
+                    ProductionClipIssueRow
+                  >(table),
+                  BaseReferences<
+                    _$NovelContentDatabase,
+                    $ProductionClipIssuesTable,
+                    ProductionClipIssueRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProductionClipIssuesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$NovelContentDatabase,
+      $ProductionClipIssuesTable,
+      ProductionClipIssueRow,
+      $$ProductionClipIssuesTableFilterComposer,
+      $$ProductionClipIssuesTableOrderingComposer,
+      $$ProductionClipIssuesTableAnnotationComposer,
+      $$ProductionClipIssuesTableCreateCompanionBuilder,
+      $$ProductionClipIssuesTableUpdateCompanionBuilder,
+      (
+        ProductionClipIssueRow,
+        BaseReferences<
+          _$NovelContentDatabase,
+          $ProductionClipIssuesTable,
+          ProductionClipIssueRow
+        >,
+      ),
+      ProductionClipIssueRow,
+      PrefetchHooks Function()
+    >;
 
 class $NovelContentDatabaseManager {
   final _$NovelContentDatabase _db;
@@ -36779,4 +37573,6 @@ class $NovelContentDatabaseManager {
         _db,
         _db.productionClipDialogues,
       );
+  $$ProductionClipIssuesTableTableManager get productionClipIssues =>
+      $$ProductionClipIssuesTableTableManager(_db, _db.productionClipIssues);
 }

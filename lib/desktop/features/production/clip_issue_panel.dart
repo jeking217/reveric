@@ -1,0 +1,417 @@
+// 职责: 片段预览底部的问题反馈与问题记录 — 提交只入库，记录可查看处理结论。
+// 关联文件:
+//   lib/desktop/features/production/clip_preview.dart
+//   lib/desktop/features/asset/media_preview.dart
+//   lib/desktop/features/production/clip_issue_dialog.dart
+//   lib/shared/services/production/issue_service.dart
+//   lib/shared/localization/locale_keys.dart
+//   assets/translations/en/screenplay.json
+//   assets/translations/zh-CN/screenplay.json
+// 遵循的 Rules:
+//   .agents/rules/hooks.md
+//   .agents/rules/design-system.md
+//   .agents/rules/i18n.md
+import 'dart:async';
+
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../shared/components/dialog_feedback.dart';
+import '../../../shared/components/reveric_button.dart';
+import '../../../shared/database/novel_content_database.dart';
+import '../../../shared/localization/app_localization.dart';
+import '../../../shared/localization/locale_keys.dart';
+import '../../../shared/providers/ai_providers.dart';
+import '../../../shared/services/production/canvas_service.dart';
+import '../../../shared/services/production/issue_service.dart';
+import '../../../shared/theme/theme.dart';
+import 'clip_issue_dialog.dart';
+import 'clip_issue_status.dart';
+import 'support.dart' show productionRun;
+
+/// 预览底部：左侧提交问题，右侧列出该片段的全部问题记录。
+///
+/// 面板高度由预览窗口给定，问题记录列表在框内滚动。
+class ProductionClipIssuePanel extends HookConsumerWidget {
+  const ProductionClipIssuePanel({
+    super.key,
+    required this.service,
+    required this.clip,
+  });
+  final ProductionCanvasService service;
+  final ProductionClipRow clip;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    final issues = useStream(
+      useMemoized(() => service.issues.watch(clip.id), [service, clip.id]),
+    );
+    final rows = issues.data ?? const <ProductionClipIssueRow>[];
+    final controller = useTextEditingController();
+    useListenable(controller);
+    final submitting = useState(false);
+    final aiClient = ref.watch(aiServiceAsyncProvider(null)).asData?.value;
+
+    Future<void> submit() async {
+      final text = controller.text.trim();
+      if (text.isEmpty || submitting.value) {
+        return;
+      }
+      submitting.value = true;
+      try {
+        await productionRun(
+          context,
+          () => service.issues.submit(clip.id, text),
+        );
+        controller.clear();
+        if (!context.mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: DialogToast(
+              variant: DialogToastVariant.success,
+              child: Text(
+                context.t(LocaleKeys.productionPreviewIssueSubmitted),
+              ),
+            ),
+          ),
+        );
+      } finally {
+        if (context.mounted) {
+          submitting.value = false;
+        }
+      }
+    }
+
+    void handle(ProductionClipIssueRow issue) {
+      final client = aiClient;
+      if (client == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: DialogToast(
+              variant: DialogToastVariant.warning,
+              child: Text(context.t(LocaleKeys.productionPreviewIssueNoAi)),
+            ),
+          ),
+        );
+        return;
+      }
+      // 状态先落成处理中，关掉预览也会继续跑完。
+      unawaited(service.issues.handle(issue.id, aiClient: client));
+    }
+
+    void openDetail(ProductionClipIssueRow issue) {
+      unawaited(
+        showProductionIssueDetail(
+          context,
+          service: service,
+          clip: clip,
+          issueId: issue.id,
+          onHandle: handle,
+        ),
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          flex: 2,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionTitle(
+                icon: RevericIcons.bug_beetle_outlined,
+                label: context.t(LocaleKeys.productionPreviewIssueFeedback),
+              ),
+              const SizedBox(height: RevericSpacing.xs),
+              Expanded(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(RevericRadius.medium),
+                    border: Border.all(color: colors.borderSubtle),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: RevericSpacing.sm,
+                      vertical: RevericSpacing.xs,
+                    ),
+                    child: TextField(
+                      controller: controller,
+                      maxLines: null,
+                      expands: true,
+                      textAlignVertical: TextAlignVertical.top,
+                      style: typo.uiSmall,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: context.t(
+                          LocaleKeys.productionPreviewIssueFeedbackHint,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: RevericSpacing.xs),
+              Row(
+                children: [
+                  const Spacer(),
+                  RevericButton.primary(
+                    icon: RevericIcons.arrow_upward_rounded,
+                    label: context.t(LocaleKeys.productionPreviewIssueSubmit),
+                    size: RevericButtonSize.compact,
+                    loading: submitting.value,
+                    onPressed:
+                        controller.text.trim().isEmpty || submitting.value
+                        ? null
+                        : submit,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: RevericSpacing.lg),
+        Expanded(
+          flex: 3,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionTitle(
+                icon: RevericIcons.clipboard_text,
+                label: context.t(LocaleKeys.productionPreviewIssueRecords),
+                trailing: rows.isEmpty ? null : '${rows.length}',
+              ),
+              const SizedBox(height: RevericSpacing.xs),
+              Expanded(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(RevericRadius.medium),
+                    border: Border.all(color: colors.borderSubtle),
+                  ),
+                  child: rows.isEmpty
+                      ? Center(
+                          child: Text(
+                            context.t(LocaleKeys.productionPreviewIssueEmpty),
+                            style: typo.uiTiny.copyWith(
+                              color: colors.textMuted,
+                            ),
+                          ),
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _IssueTableHeader(
+                              indexLabel: context.t(
+                                LocaleKeys.productionPreviewIssueIndex,
+                              ),
+                              summaryLabel: context.t(
+                                LocaleKeys.productionPreviewIssueSummary,
+                              ),
+                              statusLabel: context.t(
+                                LocaleKeys.productionPreviewIssueStatus,
+                              ),
+                              actionLabel: context.t(
+                                LocaleKeys.productionPreviewIssueAction,
+                              ),
+                            ),
+                            Divider(color: colors.borderSubtle, height: 1),
+                            Expanded(
+                              child: ListView.builder(
+                                padding: EdgeInsets.zero,
+                                itemCount: rows.length,
+                                itemBuilder: (context, index) {
+                                  final issue = rows[index];
+                                  return _IssueRow(
+                                    index: index,
+                                    issue: issue,
+                                    onTap: () => openDetail(issue),
+                                    onHandle: () => handle(issue),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 面板内的小标题：图标 + 标题 + 可选数量。
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.icon, required this.label, this.trailing});
+  final String icon;
+  final String label;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    return Row(
+      children: [
+        RevericIcon(icon, size: 14, color: colors.textSecondary),
+        const SizedBox(width: RevericSpacing.xs),
+        Text(label, style: typo.uiSemibold),
+        if (trailing case final text?) ...[
+          const SizedBox(width: RevericSpacing.xs),
+          Text(text, style: typo.uiTiny.copyWith(color: colors.textMuted)),
+        ],
+      ],
+    );
+  }
+}
+
+const double _indexWidth = 44;
+const double _statusWidth = 64;
+const double _actionWidth = 56;
+
+class _IssueTableHeader extends StatelessWidget {
+  const _IssueTableHeader({
+    required this.indexLabel,
+    required this.summaryLabel,
+    required this.statusLabel,
+    required this.actionLabel,
+  });
+  final String indexLabel;
+  final String summaryLabel;
+  final String statusLabel;
+  final String actionLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final style = RevericTheme.typographyOf(
+      context,
+    ).uiTiny.copyWith(color: colors.textMuted);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: RevericSpacing.sm,
+        vertical: RevericSpacing.xs,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: _indexWidth,
+            child: Text(indexLabel, style: style),
+          ),
+          Expanded(child: Text(summaryLabel, style: style)),
+          SizedBox(
+            width: _statusWidth,
+            child: Text(statusLabel, style: style),
+          ),
+          SizedBox(
+            width: _actionWidth,
+            child: Text(actionLabel, style: style, textAlign: TextAlign.right),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 单条问题：整行可点开详情，右侧是处理 / 查看入口。
+class _IssueRow extends StatelessWidget {
+  const _IssueRow({
+    required this.index,
+    required this.issue,
+    required this.onTap,
+    required this.onHandle,
+  });
+  final int index;
+  final ProductionClipIssueRow issue;
+  final VoidCallback onTap;
+  final VoidCallback onHandle;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    final status = productionIssueStatusStyle(context, issue.status);
+    final processing = issue.status == ProductionIssueService.statusProcessing;
+    final handled = issue.status == ProductionIssueService.statusResolved;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: RevericSpacing.sm,
+          vertical: RevericSpacing.xs,
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: _indexWidth,
+              child: Text(
+                '${index + 1}',
+                style: typo.uiTiny.copyWith(color: colors.textMuted),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                issue.content,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: typo.uiSmall,
+              ),
+            ),
+            SizedBox(
+              width: _statusWidth,
+              child: Text(
+                status.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: typo.uiTiny.copyWith(color: status.color),
+              ),
+            ),
+            SizedBox(
+              width: _actionWidth,
+              child: processing
+                  ? const Align(
+                      alignment: Alignment.centerRight,
+                      child: SizedBox.square(
+                        dimension: 12,
+                        child: CircularProgressIndicator(strokeWidth: 1.6),
+                      ),
+                    )
+                  : Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: handled ? onTap : onHandle,
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 24),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(
+                          context.t(
+                            handled
+                                ? LocaleKeys.productionPreviewIssueView
+                                : LocaleKeys.productionPreviewIssueHandle,
+                          ),
+                          style: typo.uiTiny.copyWith(
+                            color: handled
+                                ? colors.textSecondary
+                                : colors.accent,
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -53,6 +53,7 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
     final typo = RevericTheme.typographyOf(context);
     final busy = useState(false);
     final extracting = useState(false);
+    final syncing = useState(false);
     final prompt = useMemoized(
       () =>
           ProductionPromptController(clip.prompt)
@@ -127,6 +128,9 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
         clip.kind == 'video' &&
         lines.isEmpty &&
         clip.prompt.trim().isNotEmpty;
+    // 手动同步：从提示词与场次对白重新提取，覆盖存储的台词（音频只有提示词）。
+    final canSync =
+        dialogueKnown && clip.kind != 'image' && clip.prompt.trim().isNotEmpty;
 
     String sourceLabel() => context.t(switch (source) {
       ProductionDialogueService.sourceAi =>
@@ -237,6 +241,56 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
       } finally {
         if (context.mounted) {
           extracting.value = false;
+        }
+      }
+    }
+
+    Future<void> syncDialogue() async {
+      final client = aiClient;
+      if (client == null || syncing.value) {
+        return;
+      }
+      syncing.value = true;
+      try {
+        final extracted = await dialogue.syncWithAi(client, clip);
+        if (extracted.isEmpty) {
+          throw StateError('no dialogue found in shot content');
+        }
+        await dialogue.saveExtracted(
+          clip.id,
+          extracted,
+          source: ProductionDialogueService.sourceAi,
+        );
+        if (!context.mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: DialogToast(
+              variant: DialogToastVariant.success,
+              child: Text(
+                context.t(LocaleKeys.productionPreviewDialogueSynced),
+              ),
+            ),
+          ),
+        );
+      } catch (_) {
+        if (!context.mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: DialogToast(
+              variant: DialogToastVariant.error,
+              child: Text(
+                context.t(LocaleKeys.productionPreviewDialogueSyncFailed),
+              ),
+            ),
+          ),
+        );
+      } finally {
+        if (context.mounted) {
+          syncing.value = false;
         }
       }
     }
@@ -381,6 +435,18 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
                     style: typo.uiTiny.copyWith(color: colors.textMuted),
                   ),
                 ),
+                if (canSync)
+                  _PanelAction(
+                    icon: RevericIcons.arrows_clockwise,
+                    tooltip: context.t(
+                      LocaleKeys.productionPreviewDialogueSync,
+                    ),
+                    busy: syncing.value,
+                    onPressed:
+                        aiClient == null || syncing.value || extracting.value
+                        ? null
+                        : syncDialogue,
+                  ),
                 if (lines.isNotEmpty)
                   _PanelAction(
                     icon: RevericIcons.open_in_full_rounded,
