@@ -33,7 +33,7 @@ final class GlobalSubAgentsProvider
   GlobalSubAgents create() => GlobalSubAgents();
 }
 
-String _$globalSubAgentsHash() => r'7f2f2f0029ba178abde17914bf33ada5fc402251';
+String _$globalSubAgentsHash() => r'eee329b9151e0c1cc0e5559d8fbcb384fac3642b';
 
 abstract class _$GlobalSubAgents extends $AsyncNotifier<List<SubAgent>> {
   FutureOr<List<SubAgent>> build();
