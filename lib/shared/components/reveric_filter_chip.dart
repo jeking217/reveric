@@ -10,6 +10,9 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/theme.dart';
 
 /// 列表筛选 chip，支持无计数标签；选中态沿用 accent 实色。
+///
+/// [compact] 用于侧栏这类密度较高的面板：压缩上下内边距与点击密度，
+/// 让一排筛选 chip 不会比列表内容还显眼。
 class RevericFilterChip extends StatelessWidget {
   const RevericFilterChip({
     super.key,
@@ -17,12 +20,14 @@ class RevericFilterChip extends StatelessWidget {
     this.count,
     required this.selected,
     required this.onTap,
+    this.compact = false,
   });
 
   final String label;
   final int? count;
   final bool selected;
   final VoidCallback? onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -53,12 +58,14 @@ class RevericFilterChip extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(RevericRadius.pill),
       ),
-      padding: const EdgeInsets.symmetric(vertical: RevericSpacing.xxs),
-      labelPadding: const EdgeInsets.symmetric(horizontal: RevericSpacing.sm),
+      padding: EdgeInsets.symmetric(vertical: compact ? 0 : RevericSpacing.xxs),
+      labelPadding: EdgeInsets.symmetric(
+        horizontal: compact ? RevericSpacing.xs : RevericSpacing.sm,
+      ),
       materialTapTargetSize: mobile
           ? MaterialTapTargetSize.padded
           : MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.standard,
+      visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
     );
   }
 }

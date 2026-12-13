@@ -1,4 +1,4 @@
-// 职责: 验证生成任务来源隔离、草稿关系、类型校验与取消/完成竞争下的原子结果登记。
+// 职责: 验证生成任务来源隔离、草稿关系、类型校验、取消/完成竞争下的原子结果登记，以及作品级任务的排序与分页。
 // 关联文件:
 //   lib/shared/database/daos/generation_task_dao.dart
 //   lib/shared/models/generation/task.dart
@@ -24,6 +24,7 @@ void main() {
     String sourceId = 'same-id',
     GenerationKind kind = GenerationKind.image,
     GenerationTaskStatus status = GenerationTaskStatus.running,
+    DateTime? submittedAt,
   }) => GenerationTasksCompanion.insert(
     id: id,
     kind: kind,
@@ -34,6 +35,7 @@ void main() {
     providerType: 'openai',
     modelId: 'model',
     status: status,
+    submittedAt: Value(submittedAt),
     path: status == GenerationTaskStatus.saving
         ? const Value('images/result.png')
         : const Value.absent(),
@@ -538,4 +540,73 @@ void main() {
       );
     });
   }
+
+  test('作品任务按提交时间倒序，分页、筛选与计数同一口径', () async {
+    final base = DateTime.now().subtract(const Duration(hours: 2));
+    for (var index = 0; index < 23; index++) {
+      await db.generationTaskDao.create(
+        task(
+          'task-$index',
+          sourceId: 'clip-$index',
+          status: index.isEven
+              ? GenerationTaskStatus.failed
+              : GenerationTaskStatus.running,
+          submittedAt: base.add(Duration(minutes: index)),
+        ),
+      );
+    }
+    // 没提交过的任务没有 submitted_at，用创建时间参与排序（此时最新）。
+    await db.generationTaskDao.create(
+      task(
+        'task-prepared',
+        sourceId: 'clip-prepared',
+        status: GenerationTaskStatus.prepared,
+      ),
+    );
+
+    final firstPage = await db.generationTaskDao.watchNovel('work').first;
+    expect(firstPage, hasLength(20));
+    expect(firstPage.first.id, 'task-prepared');
+    expect(firstPage[1].id, 'task-22');
+
+    final rest = await db.generationTaskDao.watchNovel('work', limit: 40).first;
+    expect(rest.map((row) => row.id), [
+      'task-prepared',
+      for (var index = 22; index >= 0; index--) 'task-$index',
+    ]);
+
+    final secondPage = await db.generationTaskDao
+        .watchNovel('work', limit: 5, offset: 5)
+        .first;
+    expect(secondPage.map((row) => row.id), [
+      'task-18',
+      'task-17',
+      'task-16',
+      'task-15',
+      'task-14',
+    ]);
+
+    final failedOnly = await db.generationTaskDao
+        .watchNovel(
+          'work',
+          includeStatuses: const {GenerationTaskStatus.failed},
+          limit: 40,
+        )
+        .first;
+    expect(failedOnly, hasLength(12));
+    expect(
+      failedOnly.every((row) => row.status == GenerationTaskStatus.failed),
+      isTrue,
+    );
+    expect(
+      await db.generationTaskDao
+          .watchNovelCount(
+            'work',
+            includeStatuses: const {GenerationTaskStatus.failed},
+          )
+          .first,
+      12,
+    );
+    expect(await db.generationTaskDao.watchNovelCount('work').first, 24);
+  });
 }

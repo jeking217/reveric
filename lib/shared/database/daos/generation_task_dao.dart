@@ -250,31 +250,81 @@ class GenerationTaskDao extends DatabaseAccessor<AppDatabase>
         .watch();
   }
 
-  /// 作品级的任务流：只挑消息类制作任务（图片/视频/语音），按提交顺序倒序。
+  /// 作品级的任务流：只挑消息类制作任务（图片/视频/语音），按提交时间倒序。
   ///
   /// 侧栏「制作任务」看的是整部作品，不按片段过滤；转写不是制作任务，
-  /// 调用方选 [kinds] 时不要带上它。
+  /// 调用方选 [kinds] 时不要带上它。筛选放在 SQL 里，翻页时才不会只筛到
+  /// 已经读出来的那几页。分页用 [limit] / [offset]，默认一页 20 条。
   Stream<List<GenerationTask>> watchNovel(
     String novelId, {
     Set<GenerationKind>? kinds,
-    int limit = 60,
+    Set<GenerationTaskStatus>? includeStatuses,
+    Set<GenerationTaskStatus>? excludeStatuses,
+    int limit = 20,
+    int offset = 0,
+  }) {
+    final filter = _novelFilter(
+      novelId,
+      kinds: kinds,
+      includeStatuses: includeStatuses,
+      excludeStatuses: excludeStatuses,
+    );
+    return (select(generationTasks)
+          ..where((t) => filter)
+          ..orderBy([
+            // 提交时间没有的（还没提交过）按创建时间排，同秒内再看写入顺序。
+            (t) => OrderingTerm.desc(
+              const CustomExpression<int>('COALESCE(submitted_at, created_at)'),
+            ),
+            (t) => OrderingTerm.desc(const CustomExpression<int>('rowid')),
+          ])
+          ..limit(limit, offset: offset))
+        .watch();
+  }
+
+  /// 与 [watchNovel] 同一口径下的总条数，供侧栏显示总数并判断还有没有下一页。
+  Stream<int> watchNovelCount(
+    String novelId, {
+    Set<GenerationKind>? kinds,
+    Set<GenerationTaskStatus>? includeStatuses,
+    Set<GenerationTaskStatus>? excludeStatuses,
+  }) {
+    final filter = _novelFilter(
+      novelId,
+      kinds: kinds,
+      includeStatuses: includeStatuses,
+      excludeStatuses: excludeStatuses,
+    );
+    final count = generationTasks.id.count();
+    return (selectOnly(generationTasks)
+          ..addColumns([count])
+          ..where(filter))
+        .map((row) => row.read(count) ?? 0)
+        .watchSingle();
+  }
+
+  Expression<bool> _novelFilter(
+    String novelId, {
+    Set<GenerationKind>? kinds,
+    Set<GenerationTaskStatus>? includeStatuses,
+    Set<GenerationTaskStatus>? excludeStatuses,
   }) {
     if (novelId.trim().isEmpty) {
       throw ArgumentError.value(novelId, 'novelId');
     }
-    final query = select(generationTasks)
-      ..where(
-        (t) =>
-            t.novelId.equals(novelId) & t.deletedAt.equals(notDeletedSentinel),
-      )
-      ..orderBy([
-        (t) => OrderingTerm.desc(const CustomExpression<int>('rowid')),
-      ])
-      ..limit(limit);
+    var filter =
+        generationTasks.novelId.equals(novelId) &
+        generationTasks.deletedAt.equals(notDeletedSentinel);
     if (kinds != null && kinds.isNotEmpty) {
-      query.where((t) => t.kind.isInValues(kinds));
+      filter = filter & generationTasks.kind.isInValues(kinds);
     }
-    return query.watch();
+    if (includeStatuses != null && includeStatuses.isNotEmpty) {
+      filter = filter & generationTasks.status.isInValues(includeStatuses);
+    }
+    if (excludeStatuses != null && excludeStatuses.isNotEmpty) {
+      filter = filter & generationTasks.status.isNotInValues(excludeStatuses);
+    }
+    return filter;
   }
 
   /// 资产登记和任务完成共用事务；失败回滚，取消后的迟到结果不会入库。
