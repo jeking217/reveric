@@ -322,6 +322,7 @@
   "screenplay.production.addAudioHint": "Recording, voice-over, music",
   "screenplay.production.addDirectorHint": "Block actors and cameras, export images or video",
   "screenplay.production.openDirector": "Open director",
+  "screenplay.production.openInCanvas": "Open in canvas",
   "screenplay.production.directorStill": "Director still",
   "screenplay.production.directorMotion": "Director previs",
   "screenplay.production.directorName": "Director {n}",

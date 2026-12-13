@@ -523,6 +523,7 @@ abstract final class LocaleKeys {
   static const productionAddDirectorHint =
       'screenplay.production.addDirectorHint';
   static const productionOpenDirector = 'screenplay.production.openDirector';
+  static const productionOpenInCanvas = 'screenplay.production.openInCanvas';
   static const productionDirectorStill = 'screenplay.production.directorStill';
   static const productionDirectorMotion =
       'screenplay.production.directorMotion';

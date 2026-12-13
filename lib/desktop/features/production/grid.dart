@@ -1,7 +1,7 @@
-// 职责: 将同一制作画布的节点按内容顺序与类型平铺筛选，并点击定位原节点。
+// 职责: 将同一制作画布的节点按内容顺序与类型平铺筛选，点击有结果的卡片直接预览、无结果时定位原节点。
 // 关联文件:
 //   lib/desktop/features/production/region.dart
-//   lib/desktop/features/production/node_card.dart
+//   lib/desktop/features/production/grid/card.dart
 //   lib/shared/localization/locale_keys.dart
 //   assets/translations/en/screenplay.json
 //   assets/translations/zh-CN/screenplay.json
@@ -15,12 +15,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import '../../../shared/components/reveric_filter_chip.dart';
+import '../../../shared/database/app_database.dart';
 import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/theme/theme.dart';
-import 'node_card.dart';
+import 'grid/card.dart';
 import 'task_status.dart';
 
 String productionGridKind(CanvasNode node, ProductionClipRow? clip) =>
@@ -39,6 +40,27 @@ String productionGridKind(CanvasNode node, ProductionClipRow? clip) =>
     : node.type == canvasNodeTypeVideo
     ? 'video'
     : 'asset';
+
+/// 列表卡片可直接预览的结果资产；软删、文件缺失或非媒体类型时返回 null，
+/// 卡片退回「进入画布」，不在列表里开空窗。
+String? productionPreviewAssetId(
+  CanvasNode node,
+  ProductionClipRow? clip,
+  Map<String, AssetRow> assetsById,
+) {
+  final id = clip?.adoptedAssetId ?? node.mediaAssetId;
+  if (id == null) {
+    return null;
+  }
+  final asset = assetsById[id];
+  if (asset == null || asset.path == null) {
+    return null;
+  }
+  return switch (asset.type) {
+    'image' || 'video' || 'audio' => id,
+    _ => null,
+  };
+}
 
 List<CanvasNode> sortProductionGrid(
   List<CanvasNode> nodes,
@@ -115,6 +137,18 @@ class ProductionNodeGrid extends HookWidget {
         [service, canvasId],
       ),
     );
+    // 预览判据用素材行：节点和片段只记资产 id，文件在素材表里。
+    final assets = useStream(
+      useMemoized(
+        () => service.library.database.assetDao.watchAssets(
+          novelId: service.novelId,
+        ),
+        [service],
+      ),
+    );
+    final assetsById = {
+      for (final asset in assets.data ?? <AssetRow>[]) asset.id: asset,
+    };
     final filter = useState('character');
     final byId = {
       for (final clip in clips.data ?? <ProductionClipRow>[]) clip.id: clip,
@@ -131,8 +165,6 @@ class ProductionNodeGrid extends HookWidget {
     final visible = sorted
         .where((n) => productionGridKind(n, byId[n.clipId]) == filter.value)
         .toList();
-    final typo = RevericTheme.typographyOf(context);
-    final colors = RevericTheme.colorsOf(context);
     final filters = {
       'character': LocaleKeys.productionCharacter,
       'location': LocaleKeys.productionLocation,
@@ -187,96 +219,30 @@ class ProductionNodeGrid extends HookWidget {
                     final uses = (edges.data ?? <ProductionConnection>[])
                         .where((e) => e.sourceNodeId == node.id)
                         .length;
-                    final title = clip?.title ?? node.title;
-                    return Material(
-                      key: ValueKey('production-grid-${node.id}'),
-                      color: colors.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(RevericRadius.large),
-                      child: InkWell(
-                        onTap: () => onOpen(node),
-                        borderRadius: BorderRadius.circular(
-                          RevericRadius.large,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(RevericSpacing.lg),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                child: node.type == canvasNodeTypeStaging
-                                    ? Center(
-                                        child: RevericIcon(
-                                          RevericIcons.cube,
-                                          color: colors.textMuted,
-                                        ),
-                                      )
-                                    : ProductionAdoptedFrame(
-                                        service: service,
-                                        assetId:
-                                            clip?.adoptedAssetId ??
-                                            node.mediaAssetId,
-                                        node: node.isGenerationNode
-                                            ? node
-                                            : null,
-                                      ),
-                              ),
-                              const SizedBox(height: RevericSpacing.sm),
-                              Text(
-                                title.isEmpty
-                                    ? context.t(
-                                        filters[productionGridKind(
-                                          node,
-                                          clip,
-                                        )]!,
-                                      )
-                                    : title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: typo.uiSemibold,
-                              ),
-                              if (clip != null)
-                                Text(
-                                  clip.kind == 'audio'
-                                      ? (clip.modelId ?? '')
-                                      : '${clip.modelId ?? ''} · ${clip.ratio}${clip.kind == 'image' ? ' · ${clip.resolution}' : ''}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: typo.uiTiny.copyWith(
-                                    color: colors.textMuted,
-                                  ),
-                                ),
-                              Row(
-                                children: [
-                                  if (clip != null)
-                                    Expanded(
-                                      child: ProductionTaskStatus(
-                                        shots: service.shots,
-                                        database: service.library.database,
-                                        novelId: service.novelId,
-                                        clipId: clip.id,
-                                        actions: taskActions,
-                                        compact: true,
-                                      ),
-                                    )
-                                  else
-                                    const Spacer(),
-                                  if (uses > 0)
-                                    Row(
-                                      children: [
-                                        RevericIcon(
-                                          RevericIcons.flow_arrow,
-                                          size: 12,
-                                          color: colors.textMuted,
-                                        ),
-                                        Text('$uses', style: typo.uiTiny),
-                                      ],
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
+                    final rawTitle = clip?.title ?? node.title;
+                    final ProductionGridEntry entry = (
+                      node: node,
+                      clip: clip,
+                      title: rawTitle.isEmpty
+                          ? context.t(filters[productionGridKind(node, clip)]!)
+                          : rawTitle,
+                      subtitle: clip == null
+                          ? null
+                          : clip.kind == 'audio'
+                          ? (clip.modelId ?? '')
+                          : '${clip.modelId ?? ''} · ${clip.ratio}${clip.kind == 'image' ? ' · ${clip.resolution}' : ''}',
+                      uses: uses,
+                      previewAssetId: productionPreviewAssetId(
+                        node,
+                        clip,
+                        assetsById,
                       ),
+                    );
+                    return ProductionGridCard(
+                      service: service,
+                      entry: entry,
+                      taskActions: taskActions,
+                      onOpen: () => onOpen(node),
                     );
                   },
                 ),

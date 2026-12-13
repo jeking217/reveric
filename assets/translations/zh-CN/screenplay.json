@@ -322,6 +322,7 @@
   "screenplay.production.addAudioHint": "录音、配音、音乐",
   "screenplay.production.addDirectorHint": "搭建走位和机位，导出图片或视频",
   "screenplay.production.openDirector": "打开导演台",
+  "screenplay.production.openInCanvas": "在画布中打开",
   "screenplay.production.directorStill": "导演构图",
   "screenplay.production.directorMotion": "导演预演",
   "screenplay.production.directorName": "导演台 {n}",
