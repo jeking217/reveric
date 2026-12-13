@@ -35,7 +35,7 @@
 |---|---|
 | `doubao-seedance-2-0-260128`、`doubao-seedance-2-0-fast-260128`、`doubao-seedance-2-0-mini-260615`、`seedance-2.0-fast` | [Seedance 提示词](seedance-prompts.md) 的 2.0 写法 |
 | `doubao-seedance-2-5-260628` | [Seedance 提示词](seedance-prompts.md) 的 2.5 写法 |
-| `MiniMax-H3`、`minimax-h3-fast`、`minimax-h3-max-turbo`、`hailuo-3-max` | [MiniMax H3 提示词](minimax-h3-prompts.md) |
+| `freevideo-video`、`MiniMax-H3`、`minimax-h3-fast`、`minimax-h3-max-turbo`、`hailuo-3-max` | [MiniMax H3 提示词](minimax-h3-prompts.md) |
 | `kling-v3.0-pro`、`kling-v3.0-std`、`kling-video-o1`、`kwaivgi-kling-v3.0-4k`、`kwaivgi-kling-v3.0-turbo` | [Kling 提示词](kling-prompts.md) |
 | `veo-3.1`、`veo-3.1-fast`、`veo-3.1-lite` | [Veo 提示词](veo-prompts.md) |
 | `wan3.0-video`、`wan3.0-video-prime`、`wan-2.7`、`wan-2.6` | [通义万相提示词](wan-prompts.md) |
