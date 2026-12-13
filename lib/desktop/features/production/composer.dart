@@ -40,12 +40,10 @@ import '../../../shared/models/storyboard/prompt.dart';
 import '../../../shared/models/video/capabilities.dart';
 import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/providers/purefox_media_providers.dart';
-import '../../../shared/providers/video_tasks.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/services/production/generate_orchestrator.dart';
 import '../../../shared/theme/theme.dart';
 import '../canvas/widgets/glass.dart';
-import 'storage_dialog.dart';
 import '../storyboard/edit_form.dart' show ShotField;
 import 'prompt_controller.dart';
 import 'input_preview.dart';
@@ -61,6 +59,7 @@ import 'camera_picker.dart';
 import 'popover.dart';
 import 'composer_toolbar.dart';
 import 'generate_button.dart';
+import 'generate_submit.dart';
 import 'spec_panel.dart';
 import 'upload.dart';
 import '../../widgets/agent_management/ai_providers_page.dart';
@@ -545,44 +544,17 @@ class _ComposerForm extends HookConsumerWidget {
         }
         return;
       }
-      await productionRun(context, () async {
-        final operation = ProductionGenerateOrchestrator();
-        final preview = await operation.preview(service, node.id, draft: draft);
-        if (!context.mounted) {
-          return;
-        }
-        final tasks = await ref.read(videoTaskServiceProvider.future);
-        final needsStorage = await tasks.needsReferenceUpload(
-          providerId: preview.providerId,
-          modelId: preview.request.modelId,
-          assetIds: preview.inputs.map((input) => input.assetId),
-        );
-        if (needsStorage &&
-            (!context.mounted ||
-                !await ensureReferenceStorage(
-                  context,
-                  ref.read(referenceStorageServiceProvider),
-                  providerId: preview.providerId,
-                  modelId: preview.request.modelId,
-                  inputs: preview.inputs
-                      .map(
-                        (input) => VideoInput(
-                          role: input.role,
-                          assetId: input.assetId,
-                          mimeType: input.mimeType,
-                        ),
-                      )
-                      .toList(),
-                ))) {
-          return;
-        }
-        await operation.submit(
-          service,
-          tasks,
-          preview,
-          acknowledgeReferenceUpload: true,
-        );
-      });
+      await productionRun(
+        context,
+        () => submitProductionGeneration(
+          context,
+          ref: ref,
+          service: service,
+          nodeId: node.id,
+          kind: node.type,
+          draft: draft,
+        ),
+      );
       if (context.mounted) {
         busy.value = false;
       }

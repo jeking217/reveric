@@ -524,6 +524,22 @@ abstract final class LocaleKeys {
       'screenplay.production.addDirectorHint';
   static const productionOpenDirector = 'screenplay.production.openDirector';
   static const productionOpenInCanvas = 'screenplay.production.openInCanvas';
+  static const productionPreviewPrompt = 'screenplay.production.previewPrompt';
+  static const productionPreviewReset = 'screenplay.production.previewReset';
+  static const productionPreviewRegenerate =
+      'screenplay.production.previewRegenerate';
+  static const productionPreviewSubmitted =
+      'screenplay.production.previewSubmitted';
+  static const productionPreviewDialogue =
+      'screenplay.production.previewDialogue';
+  static const productionPreviewDialogueScene =
+      'screenplay.production.previewDialogueScene';
+  static const productionPreviewDialoguePrompt =
+      'screenplay.production.previewDialoguePrompt';
+  static const productionPreviewDialogueAudio =
+      'screenplay.production.previewDialogueAudio';
+  static const productionPreviewDialogueUnnamed =
+      'screenplay.production.previewDialogueUnnamed';
   static const productionDirectorStill = 'screenplay.production.directorStill';
   static const productionDirectorMotion =
       'screenplay.production.directorMotion';

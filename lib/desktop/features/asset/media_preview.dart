@@ -41,12 +41,22 @@ import 'playback_controls.dart';
 final _log = AppLogger.forModule('MediaPreview');
 const _seekStep = Duration(seconds: 5);
 
+/// 详情面板的固定宽度。
+const _detailWidth = 340.0;
+
+/// 媒体下方的控制条与快捷键提示约占这么高，详情面板按它跟媒体列等高。
+const _controlsGutter = 56.0;
+
+/// 音频画面矮，详情面板至少给到这个高度，台词才不用挤着看。
+const _detailMinHeight = 440.0;
+
 class MediaPreviewDialog extends HookConsumerWidget {
   MediaPreviewDialog({
     super.key,
     required AssetRow asset,
     required this.pathResolver,
     this.clipboard,
+    this.detail,
   }) : path = asset.path!,
        type = asset.type,
        name = asset.name,
@@ -61,6 +71,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
     this.autoplay = false,
     this.temporary = false,
     this.clipboard,
+    this.detail,
   });
   final String path;
   final String type;
@@ -72,6 +83,9 @@ class MediaPreviewDialog extends HookConsumerWidget {
 
   /// 应用自己生成的临时文件（如剪辑预览渲染），不在素材库内，直接按绝对路径打开。
   final bool temporary;
+
+  /// 媒体右侧的详情面板（制作片段用来改提示词、看台词）；为 null 时只显示媒体。
+  final Widget? detail;
 
   /// 必选路径解析器，避免隐式耦合全局素材库，便于画廊沙箱与测试隔离。
   final MediaPathResolver pathResolver;
@@ -164,9 +178,13 @@ class MediaPreviewDialog extends HookConsumerWidget {
             : null) ??
         16 / 9;
     final screen = MediaQuery.sizeOf(context);
+    // 详情面板占右侧固定宽度，媒体可用宽度相应让出，窄窗口下先保媒体比例。
+    final detailGutter = detail == null
+        ? 0.0
+        : _detailWidth + RevericSpacing.lg;
     final maxWidth = math.min(
       RevericSizes.mediaPreviewMaxWidth,
-      screen.width * 0.8,
+      screen.width * 0.8 - detailGutter,
     );
     final maxHeight = math.min(
       RevericSizes.mediaPreviewMaxHeight,
@@ -211,7 +229,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
           );
     return Dialog(
       child: SizedBox(
-        width: stageWidth + RevericSpacing.x2l * 2,
+        width: stageWidth + RevericSpacing.x2l * 2 + detailGutter,
         child: DialogFeedback.intrinsic(
           builder: (context) {
             Future<void> copy() async {
@@ -315,6 +333,65 @@ class MediaPreviewDialog extends HookConsumerWidget {
               }
             }
 
+            // 标题与关闭键横跨整行：右侧挂详情面板时不会被挤到中间。
+            final header = Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    name,
+                    style: typo.uiSemibold,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: RevericSpacing.sm),
+                RevericIconButton(
+                  icon: RevericIcons.close,
+                  tooltip: context.t(LocaleKeys.commonClose),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            );
+            final mediaColumn = Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GestureDetector(
+                  onSecondaryTapDown: isImage
+                      ? (details) => openCopyMenu(details.globalPosition)
+                      : null,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(RevericRadius.x2l),
+                    child: ColoredBox(
+                      color: colors.surfaceDim,
+                      child: SizedBox(
+                        height: mediaHeight,
+                        child: Center(
+                          child: SizedBox(
+                            width: mediaWidth,
+                            height: mediaHeight,
+                            child: media,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (ready.value && !failed.value) ...[
+                  const SizedBox(height: RevericSpacing.sm),
+                  PlaybackControls(player: playback.player),
+                  if (isVideo)
+                    Text(
+                      context.t(
+                        LocaleKeys.mediaVideoShortcuts,
+                        namedArgs: {'seconds': '${_seekStep.inSeconds}'},
+                      ),
+                      style: typo.uiTiny.copyWith(color: colors.textMuted),
+                      textAlign: TextAlign.center,
+                    ),
+                ],
+              ],
+            );
             final content = Padding(
               padding: const EdgeInsets.fromLTRB(
                 RevericSpacing.x2l,
@@ -326,59 +403,28 @@ class MediaPreviewDialog extends HookConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          name,
-                          style: typo.uiSemibold,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: RevericSpacing.sm),
-                      RevericIconButton(
-                        icon: RevericIcons.close,
-                        tooltip: context.t(LocaleKeys.commonClose),
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                    ],
-                  ),
+                  header,
                   const SizedBox(height: RevericSpacing.md),
-                  GestureDetector(
-                    onSecondaryTapDown: isImage
-                        ? (details) => openCopyMenu(details.globalPosition)
-                        : null,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(RevericRadius.x2l),
-                      child: ColoredBox(
-                        color: colors.surfaceDim,
-                        child: SizedBox(
-                          height: mediaHeight,
-                          child: Center(
-                            child: SizedBox(
-                              width: mediaWidth,
-                              height: mediaHeight,
-                              child: media,
-                            ),
+                  if (detail == null)
+                    mediaColumn
+                  else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(child: mediaColumn),
+                        const SizedBox(width: RevericSpacing.lg),
+                        // 详情面板与媒体列等高：内容超出就在面板内部滚动。
+                        // 音频画面矮，面板单独给到可读高度，不跟着画面一起压扁。
+                        SizedBox(
+                          width: _detailWidth,
+                          height: math.max(
+                            mediaHeight + _controlsGutter,
+                            math.min(_detailMinHeight, screen.height * 0.55),
                           ),
+                          child: SingleChildScrollView(child: detail),
                         ),
-                      ),
+                      ],
                     ),
-                  ),
-                  if (ready.value && !failed.value) ...[
-                    const SizedBox(height: RevericSpacing.sm),
-                    PlaybackControls(player: playback.player),
-                    if (isVideo)
-                      Text(
-                        context.t(
-                          LocaleKeys.mediaVideoShortcuts,
-                          namedArgs: {'seconds': '${_seekStep.inSeconds}'},
-                        ),
-                        style: typo.uiTiny.copyWith(color: colors.textMuted),
-                        textAlign: TextAlign.center,
-                      ),
-                  ],
                 ],
               ),
             );

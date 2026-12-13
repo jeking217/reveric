@@ -2,6 +2,7 @@
 // 关联文件:
 //   lib/desktop/features/production/grid.dart
 //   lib/desktop/features/production/node_card.dart
+//   lib/desktop/features/production/clip_preview.dart
 //   lib/desktop/features/production/task_status.dart
 //   lib/shared/localization/locale_keys.dart
 //   assets/translations/en/screenplay.json
@@ -17,6 +18,7 @@ import '../../../../shared/localization/app_localization.dart';
 import '../../../../shared/localization/locale_keys.dart';
 import '../../../../shared/services/production/canvas_service.dart';
 import '../../../../shared/theme/theme.dart';
+import '../clip_preview.dart';
 import '../node_card.dart';
 import '../support.dart' show previewProductionAsset, productionRun;
 import '../task_status.dart';
@@ -67,9 +69,18 @@ class ProductionGridCard extends HookWidget {
               onOpen();
               return;
             }
+            final clip = entry.clip;
             productionRun(
               context,
-              () => previewProductionAsset(context, service, assetId),
+              () => clip == null
+                  ? previewProductionAsset(context, service, assetId)
+                  : previewProductionClip(
+                      context,
+                      service: service,
+                      node: node,
+                      clip: clip,
+                      assetId: assetId,
+                    ),
             );
           },
           borderRadius: radius,
