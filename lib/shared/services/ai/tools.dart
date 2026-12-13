@@ -74,6 +74,7 @@ import '../../models/screenplay.dart';
 import '../../models/production/settings.dart';
 import '../production/canvas_service.dart';
 import '../production/dialogue_service.dart';
+import '../production/issue_service.dart';
 import '../production/share_asset_orchestrator.dart';
 import '../production/voices.dart';
 import '../../models/production/media.dart';
@@ -158,6 +159,7 @@ part 'tools_output_schema.dart';
 part 'tools_cross_work.dart';
 part 'tools_screenplay.dart';
 part 'tools_storyboard.dart';
+part 'tools_production_issue.dart';
 part 'tools_production.dart';
 part 'stagings_run_command_handler.dart';
 part 'tools_production_schema.dart';
@@ -1105,6 +1107,7 @@ Set<String> readableResourceIdPathsForTesting() {
 
 const _resourceDefinitions = <String, _ResourceDefinition>{
   'production': _canvasProductionDefinition,
+  'issues': _productionIssues,
   'story_state': _ResourceDefinition(
     segment: 'story_state',
     address: _ResourceAddress(_AddressKind.singleton),

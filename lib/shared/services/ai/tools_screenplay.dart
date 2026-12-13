@@ -113,6 +113,9 @@ mixin _AiToolManagerScreenplayMixin on _AiToolManagerBase {
     if (parsed.resourceSegment == 'clips') {
       return _executeStoryboard(parsed, operation, fields: fields, edit: edit);
     }
+    if (parsed.resourceSegment == 'issues') {
+      return _executeProductionIssue(parsed, operation, fields: fields);
+    }
     return switch (operation.tool) {
       _ResourceTool.read => _readScreenplay(parsed, operation),
       _ResourceTool.create => _createScreenplay(parsed, fields),

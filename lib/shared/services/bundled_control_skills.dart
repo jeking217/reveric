@@ -178,6 +178,7 @@ const List<_BundledControlSkillSpec> _bundledControlSkillSpecs = [
     referenceAssetPaths: [
       'assets/bundled_skills/screenplay-tools/references/screenplay.md',
       'assets/bundled_skills/screenplay-tools/references/clips.md',
+      'assets/bundled_skills/screenplay-tools/references/issues.md',
       'assets/bundled_skills/screenplay-tools/references/styles.md',
       'assets/bundled_skills/screenplay-tools/references/production-canvas.md',
       'assets/bundled_skills/screenplay-tools/references/stagings.md',
@@ -191,6 +192,7 @@ const List<_BundledControlSkillSpec> _bundledControlSkillSpecs = [
     referenceAssetPaths: [
       'assets/bundled_skills/canvas-work-tools/references/production-canvas.md',
       'assets/bundled_skills/canvas-work-tools/references/clips.md',
+      'assets/bundled_skills/canvas-work-tools/references/issues.md',
       'assets/bundled_skills/canvas-work-tools/references/styles.md',
       'assets/bundled_skills/screenplay-tools/references/stagings.md',
     ],

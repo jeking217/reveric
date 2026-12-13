@@ -50,6 +50,16 @@ class ProductionIssueDao extends DatabaseAccessor<NovelContentDatabase>
         .getSingleOrNull();
   }
 
+  /// 当前作品全部有效问题记录，按提交先后排列。
+  ///
+  /// 片段归属与场次由调用方按 `clip_id` 关联片段行，这里只读问题本身。
+  Future<List<ProductionClipIssueRow>> allIssues() {
+    return (select(productionClipIssues)
+          ..where((table) => table.deletedAt.equals(notDeletedSentinel))
+          ..orderBy([(table) => OrderingTerm.asc(table.createdAt)]))
+        .get();
+  }
+
   /// 新提交的问题：内容落库，状态由调用方给出（默认待处理）。
   Future<String> insertIssue(
     String clipId,
@@ -77,6 +87,27 @@ class ProductionIssueDao extends DatabaseAccessor<NovelContentDatabase>
         .write(
           ProductionClipIssuesCompanion(
             status: Value(status),
+            result: result == null ? const Value.absent() : Value(result),
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+  }
+
+  /// 智能体回写问题：只写传入的字段，内容与结论可一起更新。
+  Future<void> updateIssue(
+    String id, {
+    String? content,
+    String? status,
+    String? result,
+  }) {
+    return (update(productionClipIssues)..where(
+          (table) =>
+              table.id.equals(id) & table.deletedAt.equals(notDeletedSentinel),
+        ))
+        .write(
+          ProductionClipIssuesCompanion(
+            content: content == null ? const Value.absent() : Value(content),
+            status: status == null ? const Value.absent() : Value(status),
             result: result == null ? const Value.absent() : Value(result),
             updatedAt: Value(DateTime.now()),
           ),

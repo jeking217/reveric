@@ -537,10 +537,121 @@ const _canvasProductionDefinition = _ResourceDefinition(
     _canvasProductionSettings,
     _canvasProductionCanvas,
     _canvasProductionClips,
+    _canvasProductionIssues,
   ],
   operations: [_productionRead],
 );
 
+const _productionIssueFields = {
+  'id': _ResourceField(
+    value: _ValueSchema(_ValueType.string, referenceTarget: 'self'),
+    read: _FieldRead(listing: true, path: true),
+    description: '问题记录 ID',
+  ),
+  'clip_id': _ResourceField(
+    value: _ValueSchema(_ValueType.string, referenceTarget: 'clips'),
+    read: _FieldRead(listing: true, path: true),
+    create: _FieldInputUse(required: true),
+    query: _FieldQuery(),
+    description: '问题所属分镜（制作条目）ID',
+  ),
+  'clip_title': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(listing: true, path: true),
+    description: '所属分镜标题，只读；未命名时为空串',
+  ),
+  'scene_id': _ResourceField(
+    value: _ValueSchema(_ValueType.string, nullable: true),
+    read: _FieldRead(listing: true, path: true),
+    query: _FieldQuery(),
+    description: '所属场次 ID，只读；未编入场次时为空',
+  ),
+  'episode_id': _ResourceField(
+    value: _ValueSchema(_ValueType.string, nullable: true),
+    read: _FieldRead(listing: true, path: true),
+    query: _FieldQuery(),
+    description: '所属集 ID，只读',
+  ),
+  'content': _ResourceField(
+    value: _ValueSchema(_ValueType.string, minLength: 1),
+    read: _FieldRead(listing: true, path: true),
+    create: _FieldInputUse(required: true),
+    write: _FieldInputUse(field: true),
+    search: {_FieldSearch.body},
+    description: '用户标注的问题原文；写入即修订问题描述',
+  ),
+  'status': _ResourceField(
+    value: _ValueSchema(
+      _ValueType.string,
+      enumValues: ['pending', 'processing', 'resolved', 'failed'],
+    ),
+    read: _FieldRead(listing: true, path: true),
+    create: _FieldInputUse(hasDefault: true, defaultValue: 'pending'),
+    write: _FieldInputUse(field: true),
+    query: _FieldQuery(),
+    description:
+        'pending 待处理、processing 处理中、resolved 已处理、failed 处理失败。'
+        '处理完成前用 Write 置 processing，改完片段后置 resolved 并在 result 写结论',
+  ),
+  'result': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(listing: true, path: true),
+    write: _FieldInputUse(field: true),
+    description: '处理结论或失败原因；置 resolved / failed 时必须写清改了什么、还差什么',
+  ),
+  'created_at': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(listing: true, path: true),
+  ),
+  'updated_at': _ResourceField(
+    value: _ValueSchema(_ValueType.string),
+    read: _FieldRead(listing: true, path: true),
+  ),
+};
+const _productionIssueOperations = [
+  _ResourceOperation(
+    _ResourceTool.read,
+    _ResourceTargetKind.listing,
+    result: _ResourceResult(
+      _ResourceResultKind.listing,
+      references: ['entries[].path'],
+    ),
+  ),
+  _ResourceOperation(
+    _ResourceTool.read,
+    _ResourceTargetKind.resource,
+    result: _ResourceResult(_ResourceResultKind.entity, references: ['path']),
+  ),
+  _ResourceOperation(
+    _ResourceTool.create,
+    _ResourceTargetKind.listing,
+    input: _ResourceInput(_ResourceInputKind.create_fields),
+  ),
+  _ResourceOperation(
+    _ResourceTool.write,
+    _ResourceTargetKind.resource,
+    input: _ResourceInput(_ResourceInputKind.resource_fields),
+  ),
+];
+const _productionIssues = _ResourceDefinition(
+  segment: 'issues',
+  address: _ResourceAddress(_AddressKind.id, itemToken: 'issue_id'),
+  description: '分镜问题记录',
+  group: contentKindScreenplay,
+  hidden: false,
+  listing: _ResourceListing(),
+  fields: _productionIssueFields,
+  operations: _productionIssueOperations,
+);
+const _canvasProductionIssues = _ResourceDefinition(
+  segment: 'issues',
+  address: _ResourceAddress(_AddressKind.id, itemToken: 'issue_id'),
+  description: '分镜问题记录',
+  group: contentKindCanvas,
+  listing: _ResourceListing(),
+  fields: _productionIssueFields,
+  operations: _productionIssueOperations,
+);
 const _clipGenerationFields = {
   'id': _productionId,
   'kind': _productionId,
