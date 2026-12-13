@@ -7,6 +7,8 @@
 //   lib/shared/services/production/canvas_service.dart
 // 遵循的 Rules:
 //   .agents/rules/hooks.md
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
@@ -57,14 +59,31 @@ class _ClipPreviewFlow extends StatefulWidget {
 }
 
 class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
+  /// 打开时的一份拷贝：生成结果写回后要就地更新当前片段的素材。
+  late final List<ProductionPreviewTarget> _targets = [...widget.targets];
   late int _index = widget.index;
   late Future<_ResolvedTarget> _resolved = _resolve();
 
   /// 上一个已解析好的片段：切片段时先留着旧画面，不闪一版加载中。
   _ResolvedTarget? _shown;
 
+  /// 订阅当前片段行：重新生成完成后 adoptedAssetId 变化，预览直接换新素材。
+  StreamSubscription<ProductionClipRow?>? _clipWatch;
+
+  @override
+  void initState() {
+    super.initState();
+    _watchAdopted();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_clipWatch?.cancel());
+    super.dispose();
+  }
+
   Future<_ResolvedTarget> _resolve() async {
-    final target = widget.targets[_index];
+    final target = _targets[_index];
     final asset = await widget.service.requireAsset(target.assetId);
     final file = await widget.service.requireFile(
       asset.path!,
@@ -73,15 +92,45 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
     return (target: target, file: file);
   }
 
+  /// 片段采用了新结果就换素材；窗口不关，用户能直接看到生成完的这一条。
+  void _watchAdopted() {
+    unawaited(_clipWatch?.cancel());
+    final clipId = _targets[_index].clip.id;
+    _clipWatch =
+        (widget.service.db.select(widget.service.db.productionClips)
+              ..where((table) => table.id.equals(clipId)))
+            .watchSingleOrNull()
+            .listen((row) {
+              final assetId = row?.adoptedAssetId;
+              if (!mounted || row == null || assetId == null) {
+                return;
+              }
+              // 切片段后旧订阅可能还在路上，按 id 再确认一次。
+              final current = _targets[_index];
+              if (current.clip.id != clipId || current.assetId == assetId) {
+                return;
+              }
+              setState(() {
+                _targets[_index] = (
+                  node: current.node,
+                  clip: row,
+                  assetId: assetId,
+                );
+                _resolved = _resolve();
+              });
+            });
+  }
+
   void _step(int delta) {
     final next = _index + delta;
-    if (next < 0 || next >= widget.targets.length) {
+    if (next < 0 || next >= _targets.length) {
       return;
     }
     setState(() {
       _index = next;
       _resolved = _resolve();
     });
+    _watchAdopted();
   }
 
   @override
@@ -141,7 +190,7 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
           ),
           showNavigation: true,
           onPrevious: _index > 0 ? () => _step(-1) : null,
-          onNext: _index < widget.targets.length - 1 ? () => _step(1) : null,
+          onNext: _index < _targets.length - 1 ? () => _step(1) : null,
         );
       },
     );

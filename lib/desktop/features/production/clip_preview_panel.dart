@@ -11,8 +11,6 @@
 //   .agents/rules/hooks.md
 //   .agents/rules/design-system.md
 //   .agents/rules/i18n.md
-import 'dart:async';
-
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -94,57 +92,54 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
       service,
     ]);
     // 台词有存储就按存储显示；从没提取过的旧片段才按规范临时推算一份。
-    // 提取过但结果是空，说明这一镜确实没有台词，不能再用场次对白兜底。
+    // 提取出空结果会落一行空占位，表示这一镜确认没有台词，不再拿场次对白兜底。
     final stored = useStream(
       useMemoized(() => dialogue.watch(clip.id), [dialogue, clip.id]),
     );
     final fallbackLines = useState<List<ProductionDialogueLine>>(const []);
     final fallbackSource = useState<String?>(null);
     final computed = useState(false);
-    final storedEmpty = stored.data?.isEmpty ?? false;
+    final rows = stored.data ?? const <ProductionClipDialogueRow>[];
+    // 有记录（含空占位）就说明这段已经提取过，不能退回场次对白。
+    final storedKnown = rows.isNotEmpty;
+    final storedRows = [
+      for (final row in rows)
+        if (row.content.trim().isNotEmpty) row,
+    ];
     useEffect(() {
-      if (!storedEmpty) {
+      if (!stored.hasData || storedKnown) {
         return null;
       }
       var cancelled = false;
-      Future<void> compute() async {
-        if (await dialogue.hasStored(clip.id)) {
-          if (!cancelled) {
-            fallbackLines.value = const [];
-            fallbackSource.value = null;
-            computed.value = true;
-          }
-          return;
-        }
-        final result = await dialogue.extract(current);
+      dialogue.extract(current).then((result) {
         if (cancelled) {
           return;
         }
         fallbackLines.value = result.lines;
         fallbackSource.value = result.source;
         computed.value = true;
-      }
-
-      unawaited(compute());
+      });
       return () => cancelled = true;
-    }, [dialogue, clip.id, current.prompt, storedEmpty]);
+    }, [dialogue, clip.id, current.prompt, stored.hasData, storedKnown]);
 
-    final rows = stored.data ?? const <ProductionClipDialogueRow>[];
     final storedLines = <ProductionDialogueLine>[
-      for (final row in rows)
+      for (final row in storedRows)
         (
           characterId: row.characterId,
           character: row.speaker.isEmpty ? null : row.speaker,
           text: row.content,
         ),
     ];
-    final lines = storedLines.isNotEmpty ? storedLines : fallbackLines.value;
+    final lines = storedLines.isNotEmpty
+        ? storedLines
+        : storedKnown
+        ? const <ProductionDialogueLine>[]
+        : fallbackLines.value;
     final source = storedLines.isNotEmpty
-        ? rows.first.source
+        ? storedRows.first.source
         : fallbackSource.value;
     // 存储读到了、兜底也算完了，才算知道这段到底有没有台词。
-    final dialogueKnown =
-        stored.hasData && (storedLines.isNotEmpty || computed.value);
+    final dialogueKnown = stored.hasData && (storedKnown || computed.value);
 
     // 这段正在生成时不允许再提交，避免同片段叠两条任务。
     final runs = useStream(
@@ -187,7 +182,6 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
         return;
       }
       busy.value = true;
-      var submitted = false;
       final text = prompt.source;
       try {
         await productionRun(context, () async {
@@ -212,28 +206,14 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
             nodeId: node.id,
             kind: node.type,
           );
-          submitted = true;
         });
       } finally {
         if (context.mounted) {
           busy.value = false;
         }
       }
-      if (!submitted || !context.mounted) {
-        return;
-      }
-      // 关窗回到列表，卡片上的任务状态接着显示「生成中」；提示发给宿主页面。
-      final label = context.t(LocaleKeys.productionPreviewSubmitted);
-      final messenger = DialogFeedback.hostMessengerOf(context);
-      Navigator.of(context).pop();
-      messenger.showSnackBar(
-        SnackBar(
-          content: DialogToast(
-            variant: DialogToastVariant.success,
-            child: Text(label),
-          ),
-        ),
-      );
+      // 窗口不关：按钮左侧的「生成中」标签与任务订阅会接着显示进度，
+      // 结果写回片段后预览素材自动换成新的一条。
     }
 
     Future<void> editExpanded() async {
@@ -249,14 +229,13 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
       prompt.selection = TextSelection.collapsed(offset: prompt.text.length);
     }
 
-    /// 提取结果整体覆盖存储；空结果也算有效——说明这一镜确实没有台词。
-    Future<bool> persistDialogue(List<ProductionDialogueLine> lines) async {
-      await dialogue.saveExtracted(
+    /// 提取结果整体覆盖存储；空结果就是「这一镜没有台词」，同样落库覆盖。
+    Future<void> persistDialogue(List<ProductionDialogueLine> lines) {
+      return dialogue.saveExtracted(
         clip.id,
         lines,
         source: ProductionDialogueService.sourceAi,
       );
-      return lines.isNotEmpty;
     }
 
     Future<void> extractWithAi() async {
@@ -267,22 +246,17 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
       extracting.value = true;
       try {
         final extracted = await dialogue.extractWithAi(client, current);
-        final hasLines = await persistDialogue(extracted);
-        if (!context.mounted) {
+        await persistDialogue(extracted);
+        // 空结果直接清空，不再提示「未发现台词」。
+        if (extracted.isEmpty || !context.mounted) {
           return;
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: DialogToast(
-              variant: hasLines
-                  ? DialogToastVariant.success
-                  : DialogToastVariant.info,
+              variant: DialogToastVariant.success,
               child: Text(
-                context.t(
-                  hasLines
-                      ? LocaleKeys.productionPreviewDialogueExtracted
-                      : LocaleKeys.productionPreviewDialogueSyncedEmpty,
-                ),
+                context.t(LocaleKeys.productionPreviewDialogueExtracted),
               ),
             ),
           ),
@@ -316,22 +290,17 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
       syncing.value = true;
       try {
         final extracted = await dialogue.syncWithAi(client, current);
-        final hasLines = await persistDialogue(extracted);
-        if (!context.mounted) {
+        await persistDialogue(extracted);
+        // 这一镜本就没有台词时静默清空面板，不弹「未发现台词」。
+        if (extracted.isEmpty || !context.mounted) {
           return;
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: DialogToast(
-              variant: hasLines
-                  ? DialogToastVariant.success
-                  : DialogToastVariant.info,
+              variant: DialogToastVariant.success,
               child: Text(
-                context.t(
-                  hasLines
-                      ? LocaleKeys.productionPreviewDialogueSynced
-                      : LocaleKeys.productionPreviewDialogueSyncedEmpty,
-                ),
+                context.t(LocaleKeys.productionPreviewDialogueSynced),
               ),
             ),
           ),
@@ -436,19 +405,19 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
           const SizedBox(height: RevericSpacing.sm),
           Row(
             children: [
-              if (edited)
+              if (running || busy.value)
+                const _GeneratingTag()
+              else if (edited)
                 RevericButton.text(
                   icon: RevericIcons.undo,
                   label: context.t(LocaleKeys.productionPreviewReset),
                   size: RevericButtonSize.compact,
-                  onPressed: busy.value
-                      ? null
-                      : () {
-                          prompt.text = prompt.encode(current.prompt);
-                          prompt.selection = TextSelection.collapsed(
-                            offset: prompt.text.length,
-                          );
-                        },
+                  onPressed: () {
+                    prompt.text = prompt.encode(current.prompt);
+                    prompt.selection = TextSelection.collapsed(
+                      offset: prompt.text.length,
+                    );
+                  },
                 ),
               const Spacer(),
               RevericButton.primary(
@@ -567,6 +536,46 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
                     ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 重新生成进行中的标签：窗口不关，靠它和任务订阅交代当前进度。
+class _GeneratingTag extends StatelessWidget {
+  const _GeneratingTag();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: RevericSpacing.sm,
+        vertical: RevericSpacing.xxs,
+      ),
+      decoration: BoxDecoration(
+        color: colors.accent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(RevericRadius.small),
+        border: Border.all(color: colors.accent.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 10,
+            height: 10,
+            child: CircularProgressIndicator(
+              strokeWidth: 1.4,
+              color: colors.accent,
+            ),
+          ),
+          const SizedBox(width: RevericSpacing.xxs),
+          Text(
+            context.t(LocaleKeys.productionPreviewGenerating),
+            style: typo.uiTiny.copyWith(color: colors.accent),
+          ),
         ],
       ),
     );

@@ -43,10 +43,8 @@ class ProductionDialogueService {
   Future<List<ProductionClipDialogueRow>> stored(String clipId) =>
       _dao.linesFor(clipId);
 
-  /// 这一镜是否提取过台词（含已被覆盖的旧行）。
-  Future<bool> hasStored(String clipId) => _dao.hasHistory(clipId);
-
-  /// 读该片段当前的台词：有存储按存储，没有就按规范算一份（不落库）。
+  /// 读该片段当前的台词：有记录按记录（含「确认无台词」的空记录），
+  /// 从没提取过才按规范算一份（不落库）。
   Future<List<ProductionDialogueLine>> resolve(ProductionClipRow clip) async {
     final rows = await stored(clip.id);
     if (rows.isNotEmpty) {
@@ -123,9 +121,13 @@ class ProductionDialogueService {
   }
 
   /// 提示词改过之后重算这一份；智能体提取的那份不动。
+  ///
+  /// 重算没算出台词只是「提示词里没有」，不代表这一段确认无台词：只清记录，
+  /// 让场次对白的兜底显示继续生效。
   Future<void> refreshAfterPromptChange(ProductionClipRow clip) async {
     final rows = await stored(clip.id);
-    if (rows.isNotEmpty && rows.every((row) => row.source == sourceAi)) {
+    final lines = _linesOf(rows);
+    if (lines.isNotEmpty && rows.every((row) => row.source == sourceAi)) {
       return;
     }
     final result = await explicit(clip);
@@ -133,6 +135,7 @@ class ProductionDialogueService {
       clip.id,
       result.lines,
       source: result.source ?? sourcePrompt,
+      markEmpty: false,
     );
   }
 
@@ -214,14 +217,16 @@ class ProductionDialogueService {
     required String source,
   }) => _dao.replaceFor(clipId, lines, source: source);
 
+  /// 落库行转台词：空内容行是「确认无台词」的占位，不算一条台词。
   List<ProductionDialogueLine> _linesOf(List<ProductionClipDialogueRow> rows) =>
       [
         for (final row in rows)
-          (
-            characterId: row.characterId,
-            character: row.speaker.isEmpty ? null : row.speaker,
-            text: row.content,
-          ),
+          if (row.content.trim().isNotEmpty)
+            (
+              characterId: row.characterId,
+              character: row.speaker.isEmpty ? null : row.speaker,
+              text: row.content,
+            ),
       ];
 
   Future<Map<String, String>> _characterNames() async {

@@ -528,8 +528,8 @@ abstract final class LocaleKeys {
   static const productionPreviewReset = 'screenplay.production.previewReset';
   static const productionPreviewRegenerate =
       'screenplay.production.previewRegenerate';
-  static const productionPreviewSubmitted =
-      'screenplay.production.previewSubmitted';
+  static const productionPreviewGenerating =
+      'screenplay.production.previewGenerating';
   static const productionPreviewDialogue =
       'screenplay.production.previewDialogue';
   static const productionPreviewDialogueScene =
@@ -557,8 +557,6 @@ abstract final class LocaleKeys {
       'screenplay.production.previewDialogueSync';
   static const productionPreviewDialogueSynced =
       'screenplay.production.previewDialogueSynced';
-  static const productionPreviewDialogueSyncedEmpty =
-      'screenplay.production.previewDialogueSyncedEmpty';
   static const productionPreviewDialogueExtracted =
       'screenplay.production.previewDialogueExtracted';
   static const productionPreviewDialogueSyncFailed =
