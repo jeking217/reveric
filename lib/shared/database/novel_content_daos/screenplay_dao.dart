@@ -425,6 +425,12 @@ class ScreenplayDao extends DatabaseAccessor<NovelContentDatabase>
     ).watch().map((rows) => rows.map(_elementFromRow).toList(growable: false));
   }
 
+  /// 一次性读全场景次元素；台词提取这类批处理不需要订阅。
+  Future<List<ScreenplayElement>> getElements(String sceneId) async =>
+      (await _elementRowsQuery(sceneId).get())
+          .map(_elementFromRow)
+          .toList(growable: false);
+
   SimpleSelectStatement<
     $ScreenplaySceneElementsTable,
     ScreenplaySceneElementRow

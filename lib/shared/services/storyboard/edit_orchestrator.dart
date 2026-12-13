@@ -10,6 +10,7 @@ import '../../models/storyboard/prompt.dart';
 import '../../models/production/input.dart';
 import '../../utils/short_entity_id.dart';
 import '../../utils/resource_path.dart';
+import '../production/dialogue_service.dart';
 import '../working_overlay.dart';
 import 'service.dart';
 
@@ -66,6 +67,9 @@ class StoryboardEditOrchestrator {
     if (before == after) {
       return current;
     }
+    final promptChanged =
+        values.containsKey('prompt') &&
+        values['prompt'] != service.snapshot(current)['prompt'];
     final change = await overlay.stageTextChange(
       resourcePath: 'clips/${current.id}/document',
       resourceType: 'production_clips',
@@ -86,7 +90,14 @@ class StoryboardEditOrchestrator {
         manualMessage: 'history.commit_message.manual_storyboard_save',
       );
     }
-    return (await service.getShot(current.id))!;
+    final saved = (await service.getShot(current.id))!;
+    // 提示词变了，这一段的台词跟着变；智能体提过的那份保留，不覆盖。
+    if (promptChanged) {
+      await ProductionDialogueService(
+        service.database,
+      ).refreshAfterPromptChange(saved);
+    }
+    return saved;
   });
 
   Future<ProductionClipRow> create({

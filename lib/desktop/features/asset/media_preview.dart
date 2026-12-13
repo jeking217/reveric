@@ -421,7 +421,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
                             mediaHeight + _controlsGutter,
                             math.min(_detailMinHeight, screen.height * 0.55),
                           ),
-                          child: SingleChildScrollView(child: detail),
+                          child: detail,
                         ),
                       ],
                     ),

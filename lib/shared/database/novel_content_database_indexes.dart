@@ -9,6 +9,7 @@ Future<void> createNovelContentDatabaseIndexes(
   GeneratedDatabase database,
 ) async {
   await createChapterHighlightsIndex(database);
+  await createProductionClipDialoguesIndex(database);
   await database.customStatement(
     'CREATE UNIQUE INDEX IF NOT EXISTS documents_by_type_parent_id_title_u '
     "ON documents (type, COALESCE(parent_id, ''), title) "
@@ -116,5 +117,15 @@ Future<void> createChapterHighlightsIndex(GeneratedDatabase database) {
   return database.customStatement(
     'CREATE INDEX IF NOT EXISTS chapter_highlights_by_chapter_id_deleted_at '
     'ON chapter_highlights (chapter_id, deleted_at)',
+  );
+}
+
+/// 片段台词按片段整体读写，索引与查询条件一致。
+Future<void> createProductionClipDialoguesIndex(
+  GeneratedDatabase database,
+) {
+  return database.customStatement(
+    'CREATE INDEX IF NOT EXISTS production_clip_dialogues_by_clip_id_deleted_at '
+    'ON production_clip_dialogues (clip_id, deleted_at)',
   );
 }

@@ -1,9 +1,9 @@
 // 职责: 制作片段预览的详情面板 — 展示并编辑生成提示词、提交重新生成，并列出该段台词。
 // 关联文件:
 //   lib/desktop/features/production/clip_preview.dart
-//   lib/desktop/features/production/prompt_field.dart
-//   lib/desktop/features/production/generate_submit.dart
-//   lib/shared/models/production/dialogue.dart
+//   lib/desktop/features/production/clip_prompt_dialog.dart
+//   lib/desktop/features/production/clip_dialogue_dialog.dart
+//   lib/shared/services/production/dialogue_service.dart
 //   lib/shared/localization/locale_keys.dart
 //   assets/translations/en/screenplay.json
 //   assets/translations/zh-CN/screenplay.json
@@ -21,16 +21,21 @@ import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/models/production/dialogue.dart';
-import '../../../shared/models/screenplay_element.dart';
+import '../../../shared/providers/ai_providers.dart';
 import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/services/production/canvas_service.dart';
+import '../../../shared/services/production/dialogue_service.dart';
 import '../../../shared/theme/theme.dart';
+import 'clip_dialogue_dialog.dart';
+import 'clip_prompt_dialog.dart';
 import 'generate_submit.dart';
 import 'prompt_controller.dart';
 import 'prompt_field.dart';
 import 'support.dart' show productionRun;
 
 /// 预览弹窗右侧的片段详情：提示词可改可提交，台词只读。
+///
+/// 面板自身不滚动：父级给固定高度，提示词框和台词列表各自在框内滚动。
 class ProductionClipPreviewPanel extends HookConsumerWidget {
   const ProductionClipPreviewPanel({
     super.key,
@@ -47,6 +52,7 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
     final busy = useState(false);
+    final extracting = useState(false);
     final prompt = useMemoized(
       () =>
           ProductionPromptController(clip.prompt)
@@ -57,17 +63,50 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
     useListenable(prompt);
     final edited = prompt.source != clip.prompt;
 
-    final elements = useStream(
-      useMemoized(
-        () => clip.sceneId == null
-            ? Stream<List<ScreenplayElement>>.value(const [])
-            : service.db.screenplayDao.watchElements(clip.sceneId!),
-        [service, clip.sceneId],
-      ),
+    final dialogue = useMemoized(() => ProductionDialogueService(service.db), [
+      service,
+    ]);
+    // 台词有存储就按存储显示；没有（旧片段或提取失败）按规范临时推算一份。
+    final stored = useStream(
+      useMemoized(() => dialogue.watch(clip.id), [dialogue, clip.id]),
     );
-    final profiles = useStream(
-      useMemoized(() => service.db.characterProfileDao.watchAll(), [service]),
-    );
+    final fallbackLines = useState<List<ProductionDialogueLine>>(const []);
+    final fallbackSource = useState<String?>(null);
+    final computed = useState(false);
+    final storedEmpty = stored.data?.isEmpty ?? false;
+    useEffect(() {
+      if (!storedEmpty) {
+        return null;
+      }
+      var cancelled = false;
+      dialogue.extract(clip).then((result) {
+        if (cancelled) {
+          return;
+        }
+        fallbackLines.value = result.lines;
+        fallbackSource.value = result.source;
+        computed.value = true;
+      });
+      return () => cancelled = true;
+    }, [dialogue, clip.id, clip.prompt, storedEmpty]);
+
+    final rows = stored.data ?? const <ProductionClipDialogueRow>[];
+    final storedLines = <ProductionDialogueLine>[
+      for (final row in rows)
+        (
+          characterId: row.characterId,
+          character: row.speaker.isEmpty ? null : row.speaker,
+          text: row.content,
+        ),
+    ];
+    final lines = storedLines.isNotEmpty ? storedLines : fallbackLines.value;
+    final source = storedLines.isNotEmpty
+        ? rows.first.source
+        : fallbackSource.value;
+    // 存储读到了、兜底也算完了，才算知道这段到底有没有台词。
+    final dialogueKnown =
+        stored.hasData && (storedLines.isNotEmpty || computed.value);
+
     // 这段正在生成时不允许再提交，避免同片段叠两条任务。
     final runs = useStream(
       useMemoized(
@@ -80,18 +119,23 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
       ),
     );
     final running = runs.data?.any(GenerationTaskDao.blocksSource) ?? false;
-    final names = {
-      for (final profile in profiles.data ?? const <CharacterProfile>[])
-        profile.id: profile.name,
-    };
-    // 场次或角色还没读到时先不出台词，免得先闪一版「从提示词识别 / 未标注」。
-    final dialogueLoaded =
-        profiles.hasData && (clip.sceneId == null || elements.hasData);
-    final dialogue = dialogueLoaded
-        ? _clipDialogue(clip, elements.data ?? const [], names)
-        : (lines: const <ProductionDialogueLine>[], source: null);
-    final lines = dialogue.lines;
-    final source = dialogue.source;
+
+    final aiClient = ref.watch(aiServiceAsyncProvider(null)).asData?.value;
+    // 只有视频分镜的台词藏在提示词里，音频片段本身就是那句台词。
+    final canExtract =
+        dialogueKnown &&
+        clip.kind == 'video' &&
+        lines.isEmpty &&
+        clip.prompt.trim().isNotEmpty;
+
+    String sourceLabel() => context.t(switch (source) {
+      ProductionDialogueService.sourceAi =>
+        LocaleKeys.productionPreviewDialogueAi,
+      ProductionDialogueService.sourcePrompt =>
+        LocaleKeys.productionPreviewDialoguePrompt,
+      _ when clip.kind == 'audio' => LocaleKeys.productionPreviewDialogueAudio,
+      _ => LocaleKeys.productionPreviewDialogueScene,
+    });
 
     Future<void> submit() async {
       if (busy.value) {
@@ -147,6 +191,77 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
       );
     }
 
+    Future<void> editExpanded() async {
+      final next = await showProductionPromptEditor(
+        context,
+        prompt: prompt.source,
+        inputIds: prompt.inputIds,
+      );
+      if (next == null) {
+        return;
+      }
+      prompt.text = prompt.encode(next);
+      prompt.selection = TextSelection.collapsed(offset: prompt.text.length);
+    }
+
+    Future<void> extractWithAi() async {
+      final client = aiClient;
+      if (client == null || extracting.value) {
+        return;
+      }
+      extracting.value = true;
+      try {
+        final extracted = await dialogue.extractWithAi(client, clip);
+        if (extracted.isEmpty) {
+          throw StateError('no dialogue found in prompt');
+        }
+        await dialogue.saveExtracted(
+          clip.id,
+          extracted,
+          source: ProductionDialogueService.sourceAi,
+        );
+      } catch (_) {
+        if (!context.mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: DialogToast(
+              variant: DialogToastVariant.error,
+              child: Text(
+                context.t(LocaleKeys.productionPreviewDialogueExtractFailed),
+              ),
+            ),
+          ),
+        );
+      } finally {
+        if (context.mounted) {
+          extracting.value = false;
+        }
+      }
+    }
+
+    final showDialogue = clip.kind != 'image';
+
+    final promptBox = DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(RevericRadius.medium),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(RevericSpacing.sm),
+        child: SingleChildScrollView(
+          child: ProductionPromptField(
+            controller: prompt,
+            maxLines: null,
+            footer: false,
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+      ),
+    );
+
     return Container(
       padding: const EdgeInsets.all(RevericSpacing.lg),
       decoration: BoxDecoration(
@@ -156,7 +271,6 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
@@ -170,36 +284,39 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
                 context.t(LocaleKeys.productionPreviewPrompt),
                 style: typo.uiSemibold,
               ),
-              const Spacer(),
-              if (_specLabel(clip) case final spec?)
-                Flexible(
-                  child: Text(
-                    spec,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: typo.uiTiny.copyWith(color: colors.textMuted),
-                  ),
+              const SizedBox(width: RevericSpacing.xs),
+              Expanded(
+                child: Text(
+                  _specLabel(clip) ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: typo.uiTiny.copyWith(color: colors.textMuted),
                 ),
+              ),
+              if (canExtract)
+                _PanelAction(
+                  icon: RevericIcons.auto_awesome,
+                  label: context.t(LocaleKeys.productionPreviewDialogueExtract),
+                  tooltip: context.t(
+                    LocaleKeys.productionPreviewDialogueExtract,
+                  ),
+                  busy: extracting.value,
+                  onPressed: aiClient == null || extracting.value
+                      ? null
+                      : extractWithAi,
+                ),
+              _PanelAction(
+                icon: RevericIcons.open_in_full_rounded,
+                tooltip: context.t(LocaleKeys.productionPreviewExpand),
+                onPressed: editExpanded,
+              ),
             ],
           ),
           const SizedBox(height: RevericSpacing.sm),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(RevericRadius.medium),
-              border: Border.all(color: colors.borderSubtle),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(RevericSpacing.sm),
-              child: ProductionPromptField(
-                controller: prompt,
-                maxLines: 8,
-                footer: false,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
+          if (showDialogue)
+            Expanded(flex: 3, child: promptBox)
+          else
+            Expanded(child: promptBox),
           const SizedBox(height: RevericSpacing.sm),
           Row(
             children: [
@@ -207,6 +324,7 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
                 RevericButton.text(
                   icon: RevericIcons.undo,
                   label: context.t(LocaleKeys.productionPreviewReset),
+                  size: RevericButtonSize.compact,
                   onPressed: busy.value
                       ? null
                       : () {
@@ -220,13 +338,14 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
               RevericButton.primary(
                 icon: RevericIcons.arrow_clockwise,
                 label: context.t(LocaleKeys.productionPreviewRegenerate),
+                size: RevericButtonSize.compact,
                 loading: busy.value,
                 onPressed: busy.value || running ? null : submit,
               ),
             ],
           ),
-          if (lines.isNotEmpty && source != null) ...[
-            const SizedBox(height: RevericSpacing.lg),
+          if (showDialogue) ...[
+            const SizedBox(height: RevericSpacing.md),
             Divider(color: colors.borderSubtle, height: 1),
             const SizedBox(height: RevericSpacing.md),
             Row(
@@ -244,54 +363,81 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
                   ),
                   style: typo.uiSemibold,
                 ),
-                const Spacer(),
-                Text(
-                  context.t(switch (source) {
-                    _DialogueSource.scene =>
-                      LocaleKeys.productionPreviewDialogueScene,
-                    _DialogueSource.prompt =>
-                      LocaleKeys.productionPreviewDialoguePrompt,
-                    _DialogueSource.audio =>
-                      LocaleKeys.productionPreviewDialogueAudio,
-                  }),
-                  style: typo.uiTiny.copyWith(color: colors.textMuted),
+                const SizedBox(width: RevericSpacing.xs),
+                Expanded(
+                  child: Text(
+                    // 台词还没读完时先留白，避免闪一版「未提取」。
+                    !dialogueKnown
+                        ? ''
+                        : lines.isEmpty
+                        ? context.t(
+                            clip.prompt.trim().isEmpty
+                                ? LocaleKeys.productionPreviewDialogueNoPrompt
+                                : LocaleKeys.productionPreviewDialogueEmpty,
+                          )
+                        : sourceLabel(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: typo.uiTiny.copyWith(color: colors.textMuted),
+                  ),
                 ),
+                if (lines.isNotEmpty)
+                  _PanelAction(
+                    icon: RevericIcons.open_in_full_rounded,
+                    tooltip: context.t(LocaleKeys.productionPreviewExpand),
+                    onPressed: () => showProductionDialogueViewer(
+                      context,
+                      lines: lines,
+                      sourceLabel: sourceLabel(),
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: RevericSpacing.sm),
-            for (final line in lines)
-              Padding(
-                padding: const EdgeInsets.only(bottom: RevericSpacing.sm),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 64,
-                      child: Text(
-                        line.character ??
-                            context.t(
-                              LocaleKeys.productionPreviewDialogueUnnamed,
+            Expanded(
+              flex: 4,
+              child: lines.isEmpty
+                  ? const SizedBox.shrink()
+                  : ListView.separated(
+                      padding: EdgeInsets.zero,
+                      itemCount: lines.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: RevericSpacing.sm),
+                      itemBuilder: (context, index) {
+                        final line = lines[index];
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: 64,
+                              child: Text(
+                                line.character ??
+                                    context.t(
+                                      LocaleKeys
+                                          .productionPreviewDialogueUnnamed,
+                                    ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: typo.uiSmall.copyWith(
+                                  color: line.character == null
+                                      ? colors.textMuted
+                                      : colors.accentWarm,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: typo.uiSmall.copyWith(
-                          color: line.character == null
-                              ? colors.textMuted
-                              : colors.accentWarm,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                            const SizedBox(width: RevericSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                '「${line.text}」',
+                                style: typo.uiSmall.copyWith(height: 1.5),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                    const SizedBox(width: RevericSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        '「${line.text}」',
-                        style: typo.uiSmall.copyWith(height: 1.5),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            ),
           ],
         ],
       ),
@@ -299,43 +445,61 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
   }
 }
 
-/// 台词来源：场次剧本、提示词解析，或音频片段本身就是一句台词。
-enum _DialogueSource { scene, prompt, audio }
+/// 面板头部的小操作：图标 14px，和标题同一行也不撑高。
+class _PanelAction extends StatelessWidget {
+  const _PanelAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.label,
+    this.busy = false,
+  });
+  final String icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final String? label;
+  final bool busy;
 
-/// 图片片段没有台词；音频片段只有挂了角色的才算台词语音。
-({List<ProductionDialogueLine> lines, _DialogueSource? source}) _clipDialogue(
-  ProductionClipRow clip,
-  List<ScreenplayElement> elements,
-  Map<String, String> characterNames,
-) {
-  switch (clip.kind) {
-    case 'audio':
-      final text = clip.prompt.trim();
-      if (clip.characterId == null || text.isEmpty) {
-        return (lines: const [], source: null);
-      }
-      return (
-        lines: [
-          (
-            characterId: clip.characterId,
-            character: characterNames[clip.characterId],
-            text: text,
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    final foreground = onPressed == null
+        ? colors.textMuted
+        : colors.textSecondary;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(RevericRadius.medium),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: RevericSpacing.xs,
+            vertical: RevericSpacing.xxs,
           ),
-        ],
-        source: _DialogueSource.audio,
-      );
-    case 'video':
-      final scene = sceneDialogueLines(elements, characterNames);
-      if (scene.isNotEmpty) {
-        return (lines: scene, source: _DialogueSource.scene);
-      }
-      final parsed = promptDialogueLines(clip.prompt, characterNames);
-      return (
-        lines: parsed,
-        source: parsed.isEmpty ? null : _DialogueSource.prompt,
-      );
-    default:
-      return (lines: const [], source: null);
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (busy)
+                SizedBox(
+                  width: 12,
+                  height: 12,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.6,
+                    color: colors.accent,
+                  ),
+                )
+              else
+                RevericIcon(icon, size: 14, color: foreground),
+              if (label case final text?) ...[
+                const SizedBox(width: 2),
+                Text(text, style: typo.uiTiny.copyWith(color: foreground)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

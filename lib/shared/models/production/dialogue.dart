@@ -1,7 +1,7 @@
-// 职责: 把剧本场次元素或分镜提示词整理成「角色 + 台词」清单，供制作预览展示。
+// 职责: 把剧本场次元素或分镜提示词整理成「角色 + 台词」清单，供台词提取服务使用。
 // 关联文件:
 //   lib/shared/models/screenplay_element.dart
-//   lib/desktop/features/production/clip_preview_panel.dart
+//   lib/shared/services/production/dialogue_service.dart
 // 遵循的 Rules: 无
 
 import 'dart:math' as math;
@@ -83,16 +83,6 @@ List<ProductionDialogueLine> promptDialogueLines(
     ));
   }
   return lines;
-}
-
-/// 场次有对白就用场次的；没有再用提示词兜底。
-List<ProductionDialogueLine> clipDialogueLines({
-  required List<ScreenplayElement> elements,
-  required String prompt,
-  required Map<String, String> characterNames,
-}) {
-  final scene = sceneDialogueLines(elements, characterNames);
-  return scene.isNotEmpty ? scene : promptDialogueLines(prompt, characterNames);
 }
 
 final _quoted = RegExp(r'[“「]([^”」]+)[”」]');

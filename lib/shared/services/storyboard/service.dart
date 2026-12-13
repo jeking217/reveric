@@ -20,6 +20,7 @@ import '../../models/production/input.dart';
 import '../../models/subject.dart';
 import '../../utils/short_entity_id.dart';
 import '../../utils/short_entity_id_allocator.dart';
+import '../production/dialogue_service.dart';
 
 class StoryboardException implements Exception {
   const StoryboardException(this.code, [this.detail]) : field = null;
@@ -272,6 +273,13 @@ class StoryboardService {
     'resolution': row.resolution,
   };
 
+  /// 新片段落库后按规范固化一份台词；生成分镜时就完成提取，预览里不必临时推算。
+  Future<ProductionClipRow> _created(String id) async {
+    final row = (await getShot(id))!;
+    await ProductionDialogueService(database).ensureExtracted(row);
+    return row;
+  }
+
   Future<ProductionClipRow> create(
     String sceneId, {
     Map<String, dynamic> values = const {},
@@ -292,7 +300,7 @@ class StoryboardService {
       ...values,
     };
     final id = await _createClip(data);
-    return (await getShot(id))!;
+    return _created(id);
   });
 
   Future<ProductionClipRow> createVideo(
@@ -313,7 +321,7 @@ class StoryboardService {
       'resolution': defaults.resolution,
       ...values,
     });
-    return (await getShot(id))!;
+    return _created(id);
   });
 
   Future<ProductionClipRow> createImage(
@@ -334,7 +342,7 @@ class StoryboardService {
       'resolution': '1K',
       ...values,
     });
-    return (await getShot(id))!;
+    return _created(id);
   });
 
   Future<ProductionClipRow> createAudio(
@@ -355,7 +363,7 @@ class StoryboardService {
       'resolution': '24k',
       ...values,
     });
-    return (await getShot(id))!;
+    return _created(id);
   });
 
   Future<CanvasEntry> ensureCanvas(

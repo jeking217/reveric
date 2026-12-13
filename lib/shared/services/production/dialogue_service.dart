@@ -1,0 +1,242 @@
+// 职责: 片段台词提取与落库 — 按场次剧本 / 提示词规则 / 智能体三种来源维护视频与台词语音的台词。
+// 关联文件:
+//   lib/shared/models/production/dialogue.dart
+//   lib/shared/database/novel_content_daos/production_dialogue_dao.dart
+//   lib/desktop/features/production/clip_preview_panel.dart
+// 遵循的 Rules:
+//   .agents/rules/service-naming.md
+//   .agents/rules/ai-calling.md
+import 'dart:convert';
+
+import '../../database/novel_content_daos/production_dialogue_dao.dart';
+import '../../database/novel_content_database.dart';
+import '../../logger/app_logger.dart';
+import '../../models/ai_chat_models.dart';
+import '../../models/production/dialogue.dart';
+import '../../models/screenplay_element.dart';
+import '../ai/chat.dart';
+
+/// 提取规范
+///
+/// 1. 片段自己能确定的台词先算：视频按提示词里的引号取句，音频就是这一句配音；
+///    说话人只认已有角色名，认不出就留空。这一份在生成分镜时落库。
+/// 2. 片段自己没有台词时，用片段所属场次的对白：`character` 行之后的 `dialogue`
+///    行属于该角色，括号说明不换人。场次随时会改，这一份读时现算、不落库。
+/// 3. 图片片段没有台词。
+///
+/// 落库只存片段自己的那份（提示词 / 智能体），剧本改动不会让预览显示旧台词。
+class ProductionDialogueService {
+  ProductionDialogueService(this.db);
+  final NovelContentDatabase db;
+
+  static const sourceScene = 'scene';
+  static const sourcePrompt = 'prompt';
+  static const sourceAi = 'ai';
+
+  static final _log = AppLogger.forModule('ProductionDialogue');
+
+  ProductionDialogueDao get _dao => db.productionDialogueDao;
+
+  Stream<List<ProductionClipDialogueRow>> watch(String clipId) =>
+      _dao.watchFor(clipId);
+
+  Future<List<ProductionClipDialogueRow>> stored(String clipId) =>
+      _dao.linesFor(clipId);
+
+  /// 读该片段当前的台词：有存储按存储，没有就按规范算一份（不落库）。
+  Future<List<ProductionDialogueLine>> resolve(ProductionClipRow clip) async {
+    final rows = await stored(clip.id);
+    if (rows.isNotEmpty) {
+      return _linesOf(rows);
+    }
+    return (await extract(clip)).lines;
+  }
+
+  /// 展示与读取用的台词：片段级台词优先，没有就用所属场次的对白。
+  ///
+  /// 场次对白不入库：剧本随时会改，读时现算才不会显示旧台词。
+  Future<({List<ProductionDialogueLine> lines, String? source})> extract(
+    ProductionClipRow clip,
+  ) async {
+    final direct = await explicit(clip);
+    if (direct.lines.isNotEmpty) {
+      return direct;
+    }
+    if (clip.kind != 'video') {
+      return direct;
+    }
+    final scene = sceneDialogueLines(
+      await _sceneElements(clip.sceneId),
+      await _characterNames(),
+    );
+    return (lines: scene, source: scene.isEmpty ? null : sourceScene);
+  }
+
+  /// 片段自己能确定的台词：视频按提示词里的引号、音频就是这一句配音。
+  Future<({List<ProductionDialogueLine> lines, String? source})> explicit(
+    ProductionClipRow clip,
+  ) async {
+    switch (clip.kind) {
+      case 'audio':
+        final text = clip.prompt.trim();
+        if (clip.characterId == null || text.isEmpty) {
+          return (lines: const <ProductionDialogueLine>[], source: null);
+        }
+        final names = await _characterNames();
+        return (
+          lines: <ProductionDialogueLine>[
+            (
+              characterId: clip.characterId,
+              character: names[clip.characterId],
+              text: text,
+            ),
+          ],
+          source: sourcePrompt,
+        );
+      case 'video':
+        final parsed = promptDialogueLines(
+          clip.prompt,
+          await _characterNames(),
+        );
+        return (lines: parsed, source: parsed.isEmpty ? null : sourcePrompt);
+      default:
+        return (lines: const <ProductionDialogueLine>[], source: null);
+    }
+  }
+
+  /// 新片段落库时把这小段自己写明的台词存下来；只有场次对白的不存。
+  ///
+  /// 已有记录不覆盖：智能体提取过的结果比重新推算更值得保留。
+  Future<void> ensureExtracted(ProductionClipRow clip) async {
+    if ((await stored(clip.id)).isNotEmpty) {
+      return;
+    }
+    final result = await explicit(clip);
+    final source = result.source;
+    if (result.lines.isEmpty || source == null) {
+      return;
+    }
+    await _dao.replaceFor(clip.id, result.lines, source: source);
+  }
+
+  /// 提示词改过之后重算这一份；智能体提取的那份不动。
+  Future<void> refreshAfterPromptChange(ProductionClipRow clip) async {
+    final rows = await stored(clip.id);
+    if (rows.isNotEmpty && rows.every((row) => row.source == sourceAi)) {
+      return;
+    }
+    final result = await explicit(clip);
+    await _dao.replaceFor(
+      clip.id,
+      result.lines,
+      source: result.source ?? sourcePrompt,
+    );
+  }
+
+  /// 让智能体从片段提示词里提取台词，识别不出的说话人留空。
+  ///
+  /// 只翻译提示词里的内容，不补写剧本里没有的台词。
+  Future<List<ProductionDialogueLine>> extractWithAi(
+    AiClient aiClient,
+    ProductionClipRow clip,
+  ) async {
+    if (!aiClient.isInitialized) {
+      throw StateError(
+        'Dialogue extraction requires an initialized AI client.',
+      );
+    }
+    final cast = (await db.characterProfileDao.getAll())
+        .map((profile) => profile.name.trim())
+        .where((name) => name.isNotEmpty)
+        .toList(growable: false);
+    final response = await aiClient.chatCompletionDetached([
+      AiMessage.system(
+        id: 'dialogue_extract_sys',
+        content:
+            '你是剧本台词提取助手。从给定的镜头提示词里找出角色说出的台词，'
+            '按出现顺序输出 JSON 数组，每项形如 '
+            '{"character":"说话人","text":"台词内容"}。'
+            '说话人只填写提示词里明确出现的人名；画外音、旁白、无法确定说话人时'
+            'character 填空字符串。只输出 JSON，不要解释，不要补充提示词里没有的台词。',
+      ),
+      AiMessage.user(
+        id: 'dialogue_extract_usr',
+        content:
+            '${cast.isEmpty ? '' : '本场角色：${cast.join('、')}\n'}'
+            '镜头提示词：\n${clip.prompt}',
+      ),
+    ], timeout: const Duration(seconds: 40));
+    return _parseAiLines(response);
+  }
+
+  /// 把智能体提取结果写进片段台词。
+  Future<void> saveExtracted(
+    String clipId,
+    List<ProductionDialogueLine> lines, {
+    required String source,
+  }) => _dao.replaceFor(clipId, lines, source: source);
+
+  List<ProductionDialogueLine> _linesOf(List<ProductionClipDialogueRow> rows) =>
+      [
+        for (final row in rows)
+          (
+            characterId: row.characterId,
+            character: row.speaker.isEmpty ? null : row.speaker,
+            text: row.content,
+          ),
+      ];
+
+  Future<Map<String, String>> _characterNames() async {
+    final profiles = await db.characterProfileDao.getAll();
+    return {
+      for (final profile in profiles)
+        if (profile.name.trim().isNotEmpty) profile.id: profile.name.trim(),
+    };
+  }
+
+  Future<List<ScreenplayElement>> _sceneElements(String? sceneId) async {
+    if (sceneId == null) {
+      return const [];
+    }
+    return db.screenplayDao.getElements(sceneId);
+  }
+
+  /// 宽松解析：模型偶尔带说明文字或代码块，取第一个完整数组。
+  List<ProductionDialogueLine> _parseAiLines(String response) {
+    final start = response.indexOf('[');
+    final end = response.lastIndexOf(']');
+    if (start < 0 || end <= start) {
+      _log.warning(
+        'dialogue extraction returned no array: ${response.length} chars',
+      );
+      return const [];
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(response.substring(start, end + 1));
+    } on FormatException catch (error) {
+      _log.warning('dialogue extraction returned invalid JSON: $error');
+      return const [];
+    }
+    if (decoded is! List) {
+      return const [];
+    }
+    final lines = <ProductionDialogueLine>[];
+    for (final item in decoded) {
+      if (item is! Map) {
+        continue;
+      }
+      final text = (item['text'] as String? ?? '').trim();
+      if (text.isEmpty) {
+        continue;
+      }
+      final speaker = (item['character'] as String? ?? '').trim();
+      lines.add((
+        characterId: null,
+        character: speaker.isEmpty ? null : speaker,
+        text: text,
+      ));
+    }
+    return lines;
+  }
+}

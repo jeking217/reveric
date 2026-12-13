@@ -540,6 +540,20 @@ abstract final class LocaleKeys {
       'screenplay.production.previewDialogueAudio';
   static const productionPreviewDialogueUnnamed =
       'screenplay.production.previewDialogueUnnamed';
+  static const productionPreviewDialogueAi =
+      'screenplay.production.previewDialogueAi';
+  static const productionPreviewDialogueEmpty =
+      'screenplay.production.previewDialogueEmpty';
+  static const productionPreviewDialogueExtract =
+      'screenplay.production.previewDialogueExtract';
+  static const productionPreviewDialogueExtractFailed =
+      'screenplay.production.previewDialogueExtractFailed';
+  static const productionPreviewDialogueNoPrompt =
+      'screenplay.production.previewDialogueNoPrompt';
+  static const productionPreviewExpand =
+      'screenplay.production.previewExpand';
+  static const productionPreviewExpandHint =
+      'screenplay.production.previewExpandHint';
   static const productionDirectorStill = 'screenplay.production.directorStill';
   static const productionDirectorMotion =
       'screenplay.production.directorMotion';

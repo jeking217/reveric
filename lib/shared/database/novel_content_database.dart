@@ -66,6 +66,7 @@ import 'novel_content_daos/location_dao.dart';
 import 'novel_content_daos/novel_state_dao.dart';
 import 'novel_content_daos/novel_state_snapshot_dao.dart';
 import 'novel_content_daos/outline_dao.dart';
+import 'novel_content_daos/production_dialogue_dao.dart';
 import 'novel_content_daos/screenplay_dao.dart';
 import 'novel_content_daos/editing_dao.dart';
 import 'novel_content_daos/working_change_dao.dart';
@@ -1494,6 +1495,39 @@ class MapLocations extends Table {
   ];
 }
 
+/// 片段台词：视频说的台词、台词语音说的那一句，按片段单独存一份。
+///
+/// 生成分镜时从场次剧本或该段提示词提取后落库，之后剧本再改也不回灌，
+/// 需要更新时重新提取；[source] 说明这一份是哪儿来的。
+@DataClassName('ProductionClipDialogueRow')
+class ProductionClipDialogues extends Table {
+  TextColumn get id => text()();
+  TextColumn get clipId => text()();
+
+  /// 台词在片段内的先后顺序。
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  /// 说话角色；画外音、旁白认不出角色时为 null，只留 [speaker] 文字。
+  TextColumn get characterId => text().nullable()();
+
+  /// 说话人显示名；未标注时为空串。
+  TextColumn get speaker => text().withDefault(const Constant(''))();
+
+  /// 台词正文，不含说话人与引号。
+  TextColumn get content => text().withDefault(const Constant(''))();
+
+  /// 提取来源：scene 场次剧本、prompt 提示词规则解析、ai 智能体提取。
+  TextColumn get source => text().withDefault(const Constant('scene'))();
+  DateTimeColumn get createdAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get updatedAt =>
+      dateTime().clientDefault(() => DateTime.now())();
+  DateTimeColumn get deletedAt =>
+      dateTime().customConstraint('NOT NULL DEFAULT 0')();
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DataClassName('ProductionClipRow')
 class ProductionClips extends Table {
   /// 数组顺序即参考顺序；node 输入派生连线，asset 输入不创建画布节点。
@@ -1576,6 +1610,7 @@ class ProductionClips extends Table {
     ScreenplaySceneCharacters,
     ScreenplaySceneElements,
     ProductionClips,
+    ProductionClipDialogues,
   ],
   daos: [
     CharacterProfileDao,
@@ -1594,6 +1629,7 @@ class ProductionClips extends Table {
     CanvasDao,
     ScreenplayDao,
     EditingDao,
+    ProductionDialogueDao,
   ],
 )
 class NovelContentDatabase extends _$NovelContentDatabase {
@@ -1659,7 +1695,7 @@ class NovelContentDatabase extends _$NovelContentDatabase {
 
   late final chapterDao = ChapterDao(this);
 
-  static const currentSchemaVersion = 3;
+  static const currentSchemaVersion = 4;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -1676,6 +1712,10 @@ class NovelContentDatabase extends _$NovelContentDatabase {
       if (from < 3) {
         await migrator.createTable(chapterHighlights);
         await createChapterHighlightsIndex(migrator.database);
+      }
+      if (from < 4) {
+        await migrator.createTable(productionClipDialogues);
+        await createProductionClipDialoguesIndex(migrator.database);
       }
     },
     onCreate: (migrator) async {

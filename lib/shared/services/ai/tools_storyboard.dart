@@ -9,6 +9,49 @@
 part of 'tools.dart';
 
 extension _StoryboardTools on _AiToolManagerScreenplayMixin {
+  /// 片段台词入参 `[{character, text}]`；返回 null 表示这次没带台词。
+  List<ProductionDialogueLine>? _dialogueInput(Object? value) {
+    if (value is! List) {
+      return null;
+    }
+    final lines = <ProductionDialogueLine>[];
+    for (final item in value) {
+      if (item is! Map) {
+        continue;
+      }
+      final text = item['text'] is String
+          ? (item['text'] as String).trim()
+          : '';
+      if (text.isEmpty) {
+        continue;
+      }
+      final speaker = item['character'] is String
+          ? (item['character'] as String).trim()
+          : '';
+      lines.add((
+        characterId: null,
+        character: speaker.isEmpty ? null : speaker,
+        text: text,
+      ));
+    }
+    return lines;
+  }
+
+  Future<void> _saveDialogue(
+    StoryboardService service,
+    ProductionClipRow row,
+    List<ProductionDialogueLine>? dialogue,
+  ) async {
+    if (dialogue == null) {
+      return;
+    }
+    await ProductionDialogueService(service.database).saveExtracted(
+      row.id,
+      dialogue,
+      source: ProductionDialogueService.sourceAi,
+    );
+  }
+
   Future<Map<String, dynamic>> _executeStoryboard(
     ParsedPath parsed,
     _ResourceOperation operation, {
@@ -185,6 +228,7 @@ extension _StoryboardTools on _AiToolManagerScreenplayMixin {
           throw const StoryboardException('invalid_config');
         }
         final values = Map<String, dynamic>.from(fields)..remove('scene_id');
+        final dialogue = _dialogueInput(values.remove('dialogue'));
         final inputs = ((values.remove('inputs') as List?) ?? const [])
             .map(
               (value) => ProductionInput.fromJson(
@@ -202,6 +246,7 @@ extension _StoryboardTools on _AiToolManagerScreenplayMixin {
             inputs: inputs,
             origin: origin,
           );
+          await _saveDialogue(service, row, dialogue);
           return changeSummary(row, 'created', fields);
         }
         final row = await StoryboardEditOrchestrator().create(
@@ -212,6 +257,7 @@ extension _StoryboardTools on _AiToolManagerScreenplayMixin {
           values: values,
           origin: origin,
         );
+        await _saveDialogue(service, row, dialogue);
         return changeSummary(row, 'created', fields);
       }
       var row = await service.getShot(parsed.locator('clip_id')!);
@@ -222,10 +268,27 @@ extension _StoryboardTools on _AiToolManagerScreenplayMixin {
           'Clip not found.',
         );
       }
+      final dialogue = _dialogueInput(fields['dialogue']);
+      if (dialogue != null) {
+        if (row.kind == 'image') {
+          return _resourceError(
+            parsed.displayPath,
+            ToolErrorCode.invalid_argument,
+            'Image clips have no dialogue.',
+          );
+        }
+        await _saveDialogue(service, row, dialogue);
+      }
       if (operation.tool == _ResourceTool.read) {
         final detail = {
           ...data(row),
           'inputs': await service.inputSnapshot(row.id),
+          'dialogue': [
+            for (final line in await ProductionDialogueService(
+              service.database,
+            ).resolve(row))
+              {'character': line.character, 'text': line.text},
+          ],
         };
         return parsed.hasField ? {'value': detail[parsed.field]} : detail;
       }
@@ -233,7 +296,7 @@ extension _StoryboardTools on _AiToolManagerScreenplayMixin {
       final changed = operation.tool == _ResourceTool.edit
           ? 'edited'
           : 'updated';
-      final values = Map<String, dynamic>.from(fields);
+      final values = Map<String, dynamic>.from(fields)..remove('dialogue');
       int? matchCount;
       if (edit != null) {
         final current = service.snapshot(row)[parsed.field] as String;

@@ -46,6 +46,7 @@ enum ShortEntityIdType {
   screenplayScene,
   screenplayElement,
   productionClip,
+  productionDialogue,
   productionInput,
   generationTask,
 }
@@ -81,6 +82,7 @@ const Map<ShortEntityIdType, String> shortEntityIdPrefixes = {
   ShortEntityIdType.screenplayScene: 'scn',
   ShortEntityIdType.screenplayElement: 'elm',
   ShortEntityIdType.productionClip: 'clip',
+  ShortEntityIdType.productionDialogue: 'dlg',
   ShortEntityIdType.productionInput: 'inp',
   ShortEntityIdType.generationTask: 'gen',
 };
@@ -93,8 +95,8 @@ const Map<ShortEntityIdType, String> shortEntityIdPrefixes = {
 /// lore 文档 `lrd`、文件夹 `lrf`；materials 文档 `mtd`、文件夹 `mtf`；
 /// 大纲 `out`、大纲节拍 `obt`；画布 `can`、节点 `cnd`、边 `ced`；
 /// novel 作品 `nov`、screenplay 作品 `scr`、canvas 作品 `cnv`；剧本季 `sea`、集 `epi`、节拍
-/// `sbt`、场次 `scn`、正文元素 `elm`；制片片段 `clip`、片段输入 `inp`、生成记录
-/// `gen`。制片画布、节点与连线和小说画布同属画布实体，沿用 `can`/`cnd`/`ced`。
+/// `sbt`、场次 `scn`、正文元素 `elm`；制片片段 `clip`、片段台词 `dlg`、片段输入
+/// `inp`、生成记录 `gen`。制片画布、节点与连线和小说画布同属画布实体，沿用 `can`/`cnd`/`ced`。
 ///
 /// 前缀必须按模型可见的业务实体区分，不能按共用数据表、DAO 或内部存储模型
 /// 合并；调用方必须显式选择 [ShortEntityIdType]，不得用 `substring` 从类型名

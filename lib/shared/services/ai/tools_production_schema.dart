@@ -284,6 +284,27 @@ const _productionClipFields = {
     write: _FieldInputUse(field: true),
     edit: _FieldEdit(),
   ),
+  'dialogue': _ResourceField(
+    value: _ValueSchema(
+      _ValueType.array,
+      items: _ValueSchema(
+        _ValueType.object,
+        properties: {
+          'character': _ValueProperty(
+            _ValueSchema(_ValueType.string, nullable: true),
+            required: true,
+          ),
+          'text': _ValueProperty(
+            _ValueSchema(_ValueType.string),
+            required: true,
+          ),
+        },
+      ),
+    ),
+    read: _FieldRead(path: true),
+    create: _FieldInputUse(),
+    write: _FieldInputUse(field: true),
+  ),
   'provider_id': _ResourceField(
     value: _ValueSchema(_ValueType.string, nullable: true),
     read: _FieldRead(listing: true, path: true),

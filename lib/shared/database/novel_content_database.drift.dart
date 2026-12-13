@@ -23612,6 +23612,620 @@ class ProductionClipsCompanion extends UpdateCompanion<ProductionClipRow> {
   }
 }
 
+class $ProductionClipDialoguesTable extends ProductionClipDialogues
+    with TableInfo<$ProductionClipDialoguesTable, ProductionClipDialogueRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProductionClipDialoguesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _clipIdMeta = const VerificationMeta('clipId');
+  @override
+  late final GeneratedColumn<String> clipId = GeneratedColumn<String>(
+    'clip_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _characterIdMeta = const VerificationMeta(
+    'characterId',
+  );
+  @override
+  late final GeneratedColumn<String> characterId = GeneratedColumn<String>(
+    'character_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _speakerMeta = const VerificationMeta(
+    'speaker',
+  );
+  @override
+  late final GeneratedColumn<String> speaker = GeneratedColumn<String>(
+    'speaker',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('scene'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now(),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now(),
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0',
+    defaultValue: const CustomExpression('0'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    clipId,
+    sortOrder,
+    characterId,
+    speaker,
+    content,
+    source,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'production_clip_dialogues';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProductionClipDialogueRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('clip_id')) {
+      context.handle(
+        _clipIdMeta,
+        clipId.isAcceptableOrUnknown(data['clip_id']!, _clipIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_clipIdMeta);
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('character_id')) {
+      context.handle(
+        _characterIdMeta,
+        characterId.isAcceptableOrUnknown(
+          data['character_id']!,
+          _characterIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('speaker')) {
+      context.handle(
+        _speakerMeta,
+        speaker.isAcceptableOrUnknown(data['speaker']!, _speakerMeta),
+      );
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ProductionClipDialogueRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProductionClipDialogueRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      clipId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}clip_id'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      characterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}character_id'],
+      ),
+      speaker: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}speaker'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ProductionClipDialoguesTable createAlias(String alias) {
+    return $ProductionClipDialoguesTable(attachedDatabase, alias);
+  }
+}
+
+class ProductionClipDialogueRow extends DataClass
+    implements Insertable<ProductionClipDialogueRow> {
+  final String id;
+  final String clipId;
+
+  /// 台词在片段内的先后顺序。
+  final int sortOrder;
+
+  /// 说话角色；画外音、旁白认不出角色时为 null，只留 [speaker] 文字。
+  final String? characterId;
+
+  /// 说话人显示名；未标注时为空串。
+  final String speaker;
+
+  /// 台词正文，不含说话人与引号。
+  final String content;
+
+  /// 提取来源：scene 场次剧本、prompt 提示词规则解析、ai 智能体提取。
+  final String source;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime deletedAt;
+  const ProductionClipDialogueRow({
+    required this.id,
+    required this.clipId,
+    required this.sortOrder,
+    this.characterId,
+    required this.speaker,
+    required this.content,
+    required this.source,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['clip_id'] = Variable<String>(clipId);
+    map['sort_order'] = Variable<int>(sortOrder);
+    if (!nullToAbsent || characterId != null) {
+      map['character_id'] = Variable<String>(characterId);
+    }
+    map['speaker'] = Variable<String>(speaker);
+    map['content'] = Variable<String>(content);
+    map['source'] = Variable<String>(source);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['deleted_at'] = Variable<DateTime>(deletedAt);
+    return map;
+  }
+
+  ProductionClipDialoguesCompanion toCompanion(bool nullToAbsent) {
+    return ProductionClipDialoguesCompanion(
+      id: Value(id),
+      clipId: Value(clipId),
+      sortOrder: Value(sortOrder),
+      characterId: characterId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(characterId),
+      speaker: Value(speaker),
+      content: Value(content),
+      source: Value(source),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: Value(deletedAt),
+    );
+  }
+
+  factory ProductionClipDialogueRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProductionClipDialogueRow(
+      id: serializer.fromJson<String>(json['id']),
+      clipId: serializer.fromJson<String>(json['clipId']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      characterId: serializer.fromJson<String?>(json['characterId']),
+      speaker: serializer.fromJson<String>(json['speaker']),
+      content: serializer.fromJson<String>(json['content']),
+      source: serializer.fromJson<String>(json['source']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'clipId': serializer.toJson<String>(clipId),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'characterId': serializer.toJson<String?>(characterId),
+      'speaker': serializer.toJson<String>(speaker),
+      'content': serializer.toJson<String>(content),
+      'source': serializer.toJson<String>(source),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime>(deletedAt),
+    };
+  }
+
+  ProductionClipDialogueRow copyWith({
+    String? id,
+    String? clipId,
+    int? sortOrder,
+    Value<String?> characterId = const Value.absent(),
+    String? speaker,
+    String? content,
+    String? source,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    DateTime? deletedAt,
+  }) => ProductionClipDialogueRow(
+    id: id ?? this.id,
+    clipId: clipId ?? this.clipId,
+    sortOrder: sortOrder ?? this.sortOrder,
+    characterId: characterId.present ? characterId.value : this.characterId,
+    speaker: speaker ?? this.speaker,
+    content: content ?? this.content,
+    source: source ?? this.source,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt ?? this.deletedAt,
+  );
+  ProductionClipDialogueRow copyWithCompanion(
+    ProductionClipDialoguesCompanion data,
+  ) {
+    return ProductionClipDialogueRow(
+      id: data.id.present ? data.id.value : this.id,
+      clipId: data.clipId.present ? data.clipId.value : this.clipId,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      characterId: data.characterId.present
+          ? data.characterId.value
+          : this.characterId,
+      speaker: data.speaker.present ? data.speaker.value : this.speaker,
+      content: data.content.present ? data.content.value : this.content,
+      source: data.source.present ? data.source.value : this.source,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProductionClipDialogueRow(')
+          ..write('id: $id, ')
+          ..write('clipId: $clipId, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('characterId: $characterId, ')
+          ..write('speaker: $speaker, ')
+          ..write('content: $content, ')
+          ..write('source: $source, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    clipId,
+    sortOrder,
+    characterId,
+    speaker,
+    content,
+    source,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProductionClipDialogueRow &&
+          other.id == this.id &&
+          other.clipId == this.clipId &&
+          other.sortOrder == this.sortOrder &&
+          other.characterId == this.characterId &&
+          other.speaker == this.speaker &&
+          other.content == this.content &&
+          other.source == this.source &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class ProductionClipDialoguesCompanion
+    extends UpdateCompanion<ProductionClipDialogueRow> {
+  final Value<String> id;
+  final Value<String> clipId;
+  final Value<int> sortOrder;
+  final Value<String?> characterId;
+  final Value<String> speaker;
+  final Value<String> content;
+  final Value<String> source;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime> deletedAt;
+  final Value<int> rowid;
+  const ProductionClipDialoguesCompanion({
+    this.id = const Value.absent(),
+    this.clipId = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.characterId = const Value.absent(),
+    this.speaker = const Value.absent(),
+    this.content = const Value.absent(),
+    this.source = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProductionClipDialoguesCompanion.insert({
+    required String id,
+    required String clipId,
+    this.sortOrder = const Value.absent(),
+    this.characterId = const Value.absent(),
+    this.speaker = const Value.absent(),
+    this.content = const Value.absent(),
+    this.source = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       clipId = Value(clipId);
+  static Insertable<ProductionClipDialogueRow> custom({
+    Expression<String>? id,
+    Expression<String>? clipId,
+    Expression<int>? sortOrder,
+    Expression<String>? characterId,
+    Expression<String>? speaker,
+    Expression<String>? content,
+    Expression<String>? source,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (clipId != null) 'clip_id': clipId,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (characterId != null) 'character_id': characterId,
+      if (speaker != null) 'speaker': speaker,
+      if (content != null) 'content': content,
+      if (source != null) 'source': source,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProductionClipDialoguesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? clipId,
+    Value<int>? sortOrder,
+    Value<String?>? characterId,
+    Value<String>? speaker,
+    Value<String>? content,
+    Value<String>? source,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return ProductionClipDialoguesCompanion(
+      id: id ?? this.id,
+      clipId: clipId ?? this.clipId,
+      sortOrder: sortOrder ?? this.sortOrder,
+      characterId: characterId ?? this.characterId,
+      speaker: speaker ?? this.speaker,
+      content: content ?? this.content,
+      source: source ?? this.source,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (clipId.present) {
+      map['clip_id'] = Variable<String>(clipId.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (characterId.present) {
+      map['character_id'] = Variable<String>(characterId.value);
+    }
+    if (speaker.present) {
+      map['speaker'] = Variable<String>(speaker.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<String>(content.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProductionClipDialoguesCompanion(')
+          ..write('id: $id, ')
+          ..write('clipId: $clipId, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('characterId: $characterId, ')
+          ..write('speaker: $speaker, ')
+          ..write('content: $content, ')
+          ..write('source: $source, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$NovelContentDatabase extends GeneratedDatabase {
   _$NovelContentDatabase(QueryExecutor e) : super(e);
   $NovelContentDatabaseManager get managers =>
@@ -23667,6 +24281,8 @@ abstract class _$NovelContentDatabase extends GeneratedDatabase {
   late final $ProductionClipsTable productionClips = $ProductionClipsTable(
     this,
   );
+  late final $ProductionClipDialoguesTable productionClipDialogues =
+      $ProductionClipDialoguesTable(this);
   late final CharacterProfileDao characterProfileDao = CharacterProfileDao(
     this as NovelContentDatabase,
   );
@@ -23703,6 +24319,8 @@ abstract class _$NovelContentDatabase extends GeneratedDatabase {
     this as NovelContentDatabase,
   );
   late final EditingDao editingDao = EditingDao(this as NovelContentDatabase);
+  late final ProductionDialogueDao productionDialogueDao =
+      ProductionDialogueDao(this as NovelContentDatabase);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -23742,6 +24360,7 @@ abstract class _$NovelContentDatabase extends GeneratedDatabase {
     screenplaySceneCharacters,
     screenplaySceneElements,
     productionClips,
+    productionClipDialogues,
   ];
 }
 
@@ -35749,6 +36368,334 @@ typedef $$ProductionClipsTableProcessedTableManager =
       ProductionClipRow,
       PrefetchHooks Function()
     >;
+typedef $$ProductionClipDialoguesTableCreateCompanionBuilder =
+    ProductionClipDialoguesCompanion Function({
+      required String id,
+      required String clipId,
+      Value<int> sortOrder,
+      Value<String?> characterId,
+      Value<String> speaker,
+      Value<String> content,
+      Value<String> source,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$ProductionClipDialoguesTableUpdateCompanionBuilder =
+    ProductionClipDialoguesCompanion Function({
+      Value<String> id,
+      Value<String> clipId,
+      Value<int> sortOrder,
+      Value<String?> characterId,
+      Value<String> speaker,
+      Value<String> content,
+      Value<String> source,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$ProductionClipDialoguesTableFilterComposer
+    extends Composer<_$NovelContentDatabase, $ProductionClipDialoguesTable> {
+  $$ProductionClipDialoguesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get clipId => $composableBuilder(
+    column: $table.clipId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get characterId => $composableBuilder(
+    column: $table.characterId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get speaker => $composableBuilder(
+    column: $table.speaker,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProductionClipDialoguesTableOrderingComposer
+    extends Composer<_$NovelContentDatabase, $ProductionClipDialoguesTable> {
+  $$ProductionClipDialoguesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get clipId => $composableBuilder(
+    column: $table.clipId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get characterId => $composableBuilder(
+    column: $table.characterId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get speaker => $composableBuilder(
+    column: $table.speaker,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProductionClipDialoguesTableAnnotationComposer
+    extends Composer<_$NovelContentDatabase, $ProductionClipDialoguesTable> {
+  $$ProductionClipDialoguesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get clipId =>
+      $composableBuilder(column: $table.clipId, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<String> get characterId => $composableBuilder(
+    column: $table.characterId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get speaker =>
+      $composableBuilder(column: $table.speaker, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$ProductionClipDialoguesTableTableManager
+    extends
+        RootTableManager<
+          _$NovelContentDatabase,
+          $ProductionClipDialoguesTable,
+          ProductionClipDialogueRow,
+          $$ProductionClipDialoguesTableFilterComposer,
+          $$ProductionClipDialoguesTableOrderingComposer,
+          $$ProductionClipDialoguesTableAnnotationComposer,
+          $$ProductionClipDialoguesTableCreateCompanionBuilder,
+          $$ProductionClipDialoguesTableUpdateCompanionBuilder,
+          (
+            ProductionClipDialogueRow,
+            BaseReferences<
+              _$NovelContentDatabase,
+              $ProductionClipDialoguesTable,
+              ProductionClipDialogueRow
+            >,
+          ),
+          ProductionClipDialogueRow,
+          PrefetchHooks Function()
+        > {
+  $$ProductionClipDialoguesTableTableManager(
+    _$NovelContentDatabase db,
+    $ProductionClipDialoguesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProductionClipDialoguesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ProductionClipDialoguesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ProductionClipDialoguesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> clipId = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<String?> characterId = const Value.absent(),
+                Value<String> speaker = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProductionClipDialoguesCompanion(
+                id: id,
+                clipId: clipId,
+                sortOrder: sortOrder,
+                characterId: characterId,
+                speaker: speaker,
+                content: content,
+                source: source,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String clipId,
+                Value<int> sortOrder = const Value.absent(),
+                Value<String?> characterId = const Value.absent(),
+                Value<String> speaker = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProductionClipDialoguesCompanion.insert(
+                id: id,
+                clipId: clipId,
+                sortOrder: sortOrder,
+                characterId: characterId,
+                speaker: speaker,
+                content: content,
+                source: source,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $ProductionClipDialoguesTable,
+                    ProductionClipDialogueRow
+                  >(table),
+                  BaseReferences<
+                    _$NovelContentDatabase,
+                    $ProductionClipDialoguesTable,
+                    ProductionClipDialogueRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProductionClipDialoguesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$NovelContentDatabase,
+      $ProductionClipDialoguesTable,
+      ProductionClipDialogueRow,
+      $$ProductionClipDialoguesTableFilterComposer,
+      $$ProductionClipDialoguesTableOrderingComposer,
+      $$ProductionClipDialoguesTableAnnotationComposer,
+      $$ProductionClipDialoguesTableCreateCompanionBuilder,
+      $$ProductionClipDialoguesTableUpdateCompanionBuilder,
+      (
+        ProductionClipDialogueRow,
+        BaseReferences<
+          _$NovelContentDatabase,
+          $ProductionClipDialoguesTable,
+          ProductionClipDialogueRow
+        >,
+      ),
+      ProductionClipDialogueRow,
+      PrefetchHooks Function()
+    >;
 
 class $NovelContentDatabaseManager {
   final _$NovelContentDatabase _db;
@@ -35827,4 +36774,9 @@ class $NovelContentDatabaseManager {
       );
   $$ProductionClipsTableTableManager get productionClips =>
       $$ProductionClipsTableTableManager(_db, _db.productionClips);
+  $$ProductionClipDialoguesTableTableManager get productionClipDialogues =>
+      $$ProductionClipDialoguesTableTableManager(
+        _db,
+        _db.productionClipDialogues,
+      );
 }
