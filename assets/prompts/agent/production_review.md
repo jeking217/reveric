@@ -7,18 +7,18 @@
 ## 开始前必读与核实
 
 {{#canvas_workspace}}
-- 先读 `production/clips?view=summary` 定位目标片段，再沿返回的 `path` 读取详情，核对 `kind`、`prompt`、`inputs`、`reference_mode`、`duration_ms`、`ratio`、`resolution`、`provider_id`、`model_id`、`adopted_asset_id`。
+- 先读 `production/clips?view=summary` 定位目标片段，再沿返回的 `path` 读取详情，核对 `kind`、`prompt`、`dialogue`、`inputs`、`reference_mode`、`duration_ms`、`ratio`、`resolution`、`provider_id`、`model_id`、`adopted_asset_id`。
 - 读 `production/canvas` 核对节点关联、共用文本节点与剧本原文；涉及角色出镜、定妆或对白时**必读** `characters`（含角色档案、关联定妆与 `voices`），必要时读 `production/settings`。
 {{/canvas_workspace}}
 {{#screenplay_workspace}}
-- 先读 `/clips?view=summary`（可按 `episode_id` / `scene_id` / `kind` 筛选）定位目标片段，再沿返回的 `path` 读取详情，核对 `kind`、`prompt`、`inputs`、`reference_mode`、`duration_ms`、`ratio`、`resolution`、`provider_id`、`model_id`、`adopted_asset_id`。
+- 先读 `/clips?view=summary`（可按 `episode_id` / `scene_id` / `kind` 筛选）定位目标片段，再沿返回的 `path` 读取详情，核对 `kind`、`prompt`、`dialogue`、`inputs`、`reference_mode`、`duration_ms`、`ratio`、`resolution`、`provider_id`、`model_id`、`adopted_asset_id`。
 - 读对应场次正文与 `/screenplay` 制作设置；涉及角色出镜、定妆或对白时**必读** `characters`（含角色定妆与 `voices`）。
 {{/screenplay_workspace}}
 {{^canvas_workspace}}{{^screenplay_workspace}}
-- 按任务提供的真实路径读取目标制作片段、剧本原文、制作设置与角色设定（含关联定妆与 `voices`），核对 `kind`、`prompt`、`inputs`、`reference_mode`、`duration_ms`、`ratio`、`resolution`、`provider_id`、`model_id`。
+- 按任务提供的真实路径读取目标制作片段、剧本原文、制作设置与角色设定（含关联定妆与 `voices`），核对 `kind`、`prompt`、`dialogue`、`inputs`、`reference_mode`、`duration_ms`、`ratio`、`resolution`、`provider_id`、`model_id`。
 {{/screenplay_workspace}}{{/canvas_workspace}}
 - 对齐当前生效制片流程：若会话已启用「剧本制片」或用户自定义制片技能/规则，按生效流程核验（例如使用「剧本制片」时，新建角色定妆须符合 2×2 四宫格规范、跨镜对白角色须登记并绑定音色）；其他自定义流程或风格按用户实际约定的标准核验，不强加冲突要求。
-- 台词以剧本原文或已确认文本节点为基准，不以分镜提示词本身为基准。
+- 台词以剧本原文或已确认文本节点为基准，不以分镜提示词本身为基准。片段 `dialogue` 在尚无自己的记录时返回的是场次对白的临时兜底，不能当作本镜已拍到这些台词的证据；审前按提示词的发声窗口判断本镜实际能听到哪几句。
 - 模型能力必须用 `Run providers models`（传入 `provider_id`、`kind`、`model_id`）实查 `available`、`durations`、`resolutions`、`ratios`、`max_references`、`reference_roles`、`frames_require_adaptive_ratio`，禁止凭记忆猜测。
 - 需要确认图片或视频画面内容（如定妆、全景、首尾帧、已有成片）时，必须通过 `Run assets view-image`、`Run files view-image`、`Run production canvas-preview` 或 `Run ffmpeg frames` 真实查看像素，不能仅凭标题、文件名或文本描述推断画面。
 
@@ -37,10 +37,10 @@
 2. **规格、比例与语言一致**
    - 核对 `provider_id` 与 `model_id` 成对且 `available=true`，所选 `ratio`、`resolution`、`duration_ms` 均在模型支持范围内。
    - 图片任务同时检查配置参数（`ratio` / `resolution`）与提示词正文中的构图/画幅描述是否一致；若正文未写清或与参数冲突，容易导致模型无视比例输出错幅，必须标出。
-   - 提示词及台词语言与目标成片语言一致（例如中文对白片不得混入英文对白或误导模型出外语口型的写法）。
+   - 提示词及台词语言与目标成片语言一致（例如中文对白片不得混入英文对白或误导模型出外语口型的写法）；清单里的原话同样不得翻译或改写。
 
 3. **时长与参考图上限**
-   - 按所选模型的 `durations` 上限核算本镜台词与动作能否装下。尚无同作品实测成片时，中文口语可暂按每秒 6 到 7 字估算并另留动作与句间停顿；同作品已有实测成片时，以实测语速为校准基准。
+   - 按所选模型的 `durations` 上限核算本镜台词与动作能否装下（台词按片段清单的逐句字数合计，不按整场对白）。尚无同作品实测成片时，中文口语可暂按每秒 6 到 7 字估算并另留动作与句间停顿；同作品已有实测成片时，以实测语速为校准基准。
    - 装不下时只报告「需要拆条或换模型」，**不得建议删台词或硬塞加速朗读**。
    - 按所选模型的 `max_references` 核对实际发送的参考图数量：超出上限判硬伤（阻塞）；未超上限但参考过多、职责重叠导致权重稀释时，给出风险提示与优先删减项。
 
@@ -49,8 +49,10 @@
 
 ## 第二关：提示词逻辑检查（按严重程度排序）
 
-1. **台词完整性**
+1. **台词完整性与台词清单一致**
    - 逐句对照剧本原文。少句、改字、合并句子、把一句拆到相邻片段却未接上，均判硬伤。重点排查为了压时长被悄悄删改的句子。
+   - 核对片段台词清单（`dialogue`）与提示词是否同步：提示词有对白而清单缺句、清单残留整场对白或邻镜台词、提示词声明本镜无台词却仍列出台词，均判硬伤。
+   - 空数组表示这一镜确认没有台词，需与提示词的空镜描述一致；提示词没有空镜或静默说明却给出空清单，同样判硬伤。
 
 2. **空间方位与入画合理性**
    - 除非剧本或用户明确使用罗盘方位，否则优先用画面左右、前景/中景/背景及场内参照物（门、窗、桌、廊柱等）描述空间，避免模型难以理解的抽象方位。

@@ -22,6 +22,7 @@ import '../ai/chat.dart';
 ///    说话人只认已有角色名，认不出就留空。这一份在生成分镜时落库。
 /// 2. 片段自己没有台词时，用片段所属场次的对白：`character` 行之后的 `dialogue`
 ///    行属于该角色，括号说明不换人。场次随时会改，这一份读时现算、不落库。
+///    提示词自己声明这一镜没有人说话时，以提示词为准，不再用场次对白兜底。
 /// 3. 图片片段没有台词。
 ///
 /// 落库只存片段自己的那份（提示词 / 智能体），剧本改动不会让预览显示旧台词。
@@ -43,16 +44,6 @@ class ProductionDialogueService {
   Future<List<ProductionClipDialogueRow>> stored(String clipId) =>
       _dao.linesFor(clipId);
 
-  /// 读该片段当前的台词：有记录按记录（含「确认无台词」的空记录），
-  /// 从没提取过才按规范算一份（不落库）。
-  Future<List<ProductionDialogueLine>> resolve(ProductionClipRow clip) async {
-    final rows = await stored(clip.id);
-    if (rows.isNotEmpty) {
-      return _linesOf(rows);
-    }
-    return (await extract(clip)).lines;
-  }
-
   /// 展示与读取用的台词：片段级台词优先，没有就用所属场次的对白。
   ///
   /// 场次对白不入库：剧本随时会改，读时现算才不会显示旧台词。
@@ -61,6 +52,10 @@ class ProductionDialogueService {
   ) async {
     final direct = await explicit(clip);
     if (direct.lines.isNotEmpty) {
+      return direct;
+    }
+    // 提示词声明这一镜没有人说话，就照提示词的空结果，不拿场次对白兜底。
+    if (direct.source == sourcePrompt && clip.kind == 'video') {
       return direct;
     }
     if (clip.kind != 'video') {
@@ -99,6 +94,14 @@ class ProductionDialogueService {
           clip.prompt,
           await _characterNames(),
         );
+        if (parsed.isEmpty && promptDeclaresSilent(clip.prompt)) {
+          // 提示词自己声明这一镜没有人说话：片段级结果就是空，
+          // 用 sourcePrompt 表明「已确认」，与「还没算过」区分。
+          return (
+            lines: const <ProductionDialogueLine>[],
+            source: sourcePrompt,
+          );
+        }
         return (lines: parsed, source: parsed.isEmpty ? null : sourcePrompt);
       default:
         return (lines: const <ProductionDialogueLine>[], source: null);
@@ -123,11 +126,15 @@ class ProductionDialogueService {
   /// 提示词改过之后重算这一份；智能体提取的那份不动。
   ///
   /// 重算没算出台词只是「提示词里没有」，不代表这一段确认无台词：只清记录，
-  /// 让场次对白的兜底显示继续生效。
+  /// 让场次对白的兜底显示继续生效。提示词自己声明这一镜没有人说话时例外，
+  /// 直接写成「确认无台词」，避免预览继续列整场对白。
   Future<void> refreshAfterPromptChange(ProductionClipRow clip) async {
+    final silent = clip.kind == 'video' && promptDeclaresSilent(clip.prompt);
     final rows = await stored(clip.id);
     final lines = _linesOf(rows);
-    if (lines.isNotEmpty && rows.every((row) => row.source == sourceAi)) {
+    if (!silent &&
+        lines.isNotEmpty &&
+        rows.every((row) => row.source == sourceAi)) {
       return;
     }
     final result = await explicit(clip);
@@ -135,7 +142,7 @@ class ProductionDialogueService {
       clip.id,
       result.lines,
       source: result.source ?? sourcePrompt,
-      markEmpty: false,
+      markEmpty: silent,
     );
   }
 
@@ -192,7 +199,7 @@ class ProductionDialogueService {
             '{"character":"说话人","text":"台词内容"}。'
             '说话人只填写提示词里明确出现的人名；画外音、旁白、无法确定说话人时'
             'character 填空字符串。只输出 JSON 数组，不要解释，不要补充提示词里没有的台词；'
-            '这一镜确实没有台词时输出 []。'
+            '这一镜确实没有台词时输出 []，提示词已声明本镜无台词时同样输出 []。'
             '${includeScene ? '场次对白只作参考，不要整段抄进结果。' : ''}',
       ),
       AiMessage.user(

@@ -193,6 +193,7 @@ const List<BundledOfficialSkillSpec> bundledOfficialSkillSpecs = [
     assetPath: 'assets/official_skills/screenplay-production/SKILL.md',
     referenceAssetPaths: [
       'assets/official_skills/screenplay-production/references/character-design.md',
+      'assets/official_skills/screenplay-production/references/dialogue-sync.md',
       'assets/official_skills/screenplay-production/references/examples/scene-example.md',
       'assets/official_skills/screenplay-production/references/examples/shot-combat.md',
       'assets/official_skills/screenplay-production/references/examples/shot-continuation.md',
@@ -225,9 +226,9 @@ const List<BundledOfficialSkillSpec> bundledOfficialSkillSpecs = [
     ],
     version: 11,
     contentHash:
-        '393f718ab4cfa07d5a90f42696f026f49dcb83694ddd7e0a071808acb376829a',
+        '92d936240c75e42c02174ad6d29c7c7d319de9a41096b0ef3a6973fd317f6d87',
     sortOrder: 12,
-    updatedAt: '2026-12-13T00:00:00+08:00',
+    updatedAt: '2026-12-13T21:10:00+08:00',
   ),
 ];
 

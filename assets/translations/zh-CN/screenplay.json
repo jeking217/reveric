@@ -334,6 +334,7 @@
   "screenplay.production.previewDialogueUnnamed": "未标注",
   "screenplay.production.previewDialogueAi": "智能体提取",
   "screenplay.production.previewDialogueEmpty": "这段还没提取到台词",
+  "screenplay.production.previewDialogueSilent": "本镜无台词",
   "screenplay.production.previewDialogueExtract": "自动提取",
   "screenplay.production.previewDialogueExtractFailed": "提取失败，稍后再试",
   "screenplay.production.previewDialogueNoPrompt": "这段没有提示词，无法提取台词",

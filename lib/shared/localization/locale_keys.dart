@@ -544,6 +544,8 @@ abstract final class LocaleKeys {
       'screenplay.production.previewDialogueAi';
   static const productionPreviewDialogueEmpty =
       'screenplay.production.previewDialogueEmpty';
+  static const productionPreviewDialogueSilent =
+      'screenplay.production.previewDialogueSilent';
   static const productionPreviewDialogueExtract =
       'screenplay.production.previewDialogueExtract';
   static const productionPreviewDialogueExtractFailed =

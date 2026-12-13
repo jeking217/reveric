@@ -156,11 +156,13 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
 
     final aiClient = ref.watch(aiServiceAsyncProvider(null)).asData?.value;
     // 只有视频分镜的台词藏在提示词里，音频片段本身就是那句台词。
+    // 提示词已声明本镜无台词时不再提示「自动提取」：这一镜本来就没有。
     final canExtract =
         dialogueKnown &&
         current.kind == 'video' &&
         lines.isEmpty &&
-        current.prompt.trim().isNotEmpty;
+        current.prompt.trim().isNotEmpty &&
+        !promptDeclaresSilent(current.prompt);
     // 手动同步：从提示词与场次对白重新提取，覆盖存储的台词（音频只有提示词）。
     final canSync =
         dialogueKnown &&
@@ -458,6 +460,8 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
                         ? context.t(
                             current.prompt.trim().isEmpty
                                 ? LocaleKeys.productionPreviewDialogueNoPrompt
+                                : promptDeclaresSilent(current.prompt)
+                                ? LocaleKeys.productionPreviewDialogueSilent
                                 : LocaleKeys.productionPreviewDialogueEmpty,
                           )
                         : sourceLabel(),

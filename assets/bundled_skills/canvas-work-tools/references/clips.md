@@ -24,6 +24,8 @@ Write 更新媒体配置；Edit 可局部替换标题或提示词。生成片段
 
 <inline-ref type="reference" skill="剧本工具使用规范" section="素材与输入关系">references/clips.md</inline-ref>
 
+<inline-ref type="reference" skill="剧本工具使用规范" section="台词清单">references/clips.md</inline-ref>
+
 <inline-ref type="reference" skill="剧本工具使用规范" section="文本输入">references/clips.md</inline-ref>
 
 <inline-ref type="reference" skill="剧本工具使用规范" section="提示词中的引用">references/clips.md</inline-ref>

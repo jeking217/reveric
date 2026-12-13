@@ -283,10 +283,11 @@ extension _StoryboardTools on _AiToolManagerScreenplayMixin {
         final detail = {
           ...data(row),
           'inputs': await service.inputSnapshot(row.id),
+          // 只读这一条片段自己的台词清单；场次对白是界面兜底，不能当本镜台词交给模型。
           'dialogue': [
-            for (final line in await ProductionDialogueService(
+            for (final line in (await ProductionDialogueService(
               service.database,
-            ).resolve(row))
+            ).explicit(row)).lines)
               {'character': line.character, 'text': line.text},
           ],
         };

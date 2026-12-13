@@ -86,7 +86,9 @@ class ProductionIssueService {
     await db.productionIssueDao.setStatus(issueId, statusProcessing);
     final dialogue = ProductionDialogueService(db);
     try {
-      final lines = await dialogue.resolve(clip);
+      // 只把这一个分镜自己的台词交给修复智能体：场次对白是界面兜底，
+      // 整场交给它会让它误以为本镜要覆盖整场台词。
+      final lines = (await dialogue.explicit(clip)).lines;
       final response = await aiClient.chatCompletionDetached([
         AiMessage.system(
           id: 'production_issue_sys',
@@ -98,11 +100,12 @@ class ProductionIssueService {
               '以及提示词里的引用标签（形如 <ref input_id="…" label="…" />），'
               '这些标签必须原样保留，不能删改。\n'
               '2. 修复后的提示词要自洽：不能出现「本镜无台词」却列出台词这类矛盾。\n'
-              '3. 若问题涉及台词，同时给出修复后的台词列表（只含这一镜能听到的台词），'
-              '说话人只写提示词里明确出现的人名，认不出就留空。\n'
+              '3. 台词清单与提示词同源：给出这一镜实际能听到的完整台词（按听到顺序），'
+              '说话人只写提示词里明确出现的人名，认不出就留空；'
+              '本镜没有人说话时给空数组，不能沿用旧台词或整场对白。\n'
               '4. 只输出 JSON：{"prompt":"完整提示词","dialogue":[{"character":"","text":""}],'
               '"summary":"一句话说明改了什么"}。'
-              '图片片段不要输出 dialogue；无需改台词就不给 dialogue 字段。',
+              '视频和音频片段都要给 dialogue；图片片段不要输出 dialogue。',
         ),
         AiMessage.user(
           id: 'production_issue_usr',

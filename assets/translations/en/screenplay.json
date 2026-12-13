@@ -334,6 +334,7 @@
   "screenplay.production.previewDialogueUnnamed": "Unnamed",
   "screenplay.production.previewDialogueAi": "Extracted by assistant",
   "screenplay.production.previewDialogueEmpty": "No dialogue extracted yet",
+  "screenplay.production.previewDialogueSilent": "No dialogue in this shot",
   "screenplay.production.previewDialogueExtract": "Auto extract",
   "screenplay.production.previewDialogueExtractFailed": "Extraction failed, try again later",
   "screenplay.production.previewDialogueNoPrompt": "This clip has no prompt to extract from",

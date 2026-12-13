@@ -285,6 +285,10 @@ const _productionClipFields = {
     edit: _FieldEdit(),
   ),
   'dialogue': _ResourceField(
+    description:
+        '片段级台词清单：这一镜实际能听到的台词，按听到顺序排列，说话人只写本镜出现的角色名。'
+        '需与 prompt 同步，改台词时与 prompt 同一次提交；空数组表示这一镜确认无台词，'
+        '提示词声明本镜无台词时必须为空；图片片段没有台词。',
     value: _ValueSchema(
       _ValueType.array,
       items: _ValueSchema(

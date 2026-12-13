@@ -87,6 +87,37 @@ List<ProductionDialogueLine> promptDialogueLines(
 
 final _quoted = RegExp(r'[“「]([^”」]+)[”」]');
 
+/// 提示词是否明确声明这一镜没有人说话（「本镜无台词」「全段无对白」「no dialogue」）。
+///
+/// 声明成立时这一镜的台词就是空的：不再拿所属场次的对白兜底，
+/// 否则预览会出现「提示词写无台词、列表却列整场对白」的矛盾。
+///
+/// 「没有对白，只有旁白」这类声明附带旁白或画外音时不算空镜，避免误清台词；
+/// 引号里被人念到的「台词」二字也不算声明。
+bool promptDeclaresSilent(String prompt) {
+  final plain = prompt.replaceAll(_quoted, '');
+  for (final match in _silentDeclaration.allMatches(plain)) {
+    final tail = plain.substring(
+      match.end,
+      math.min(plain.length, match.end + 12),
+    );
+    if (_silentVoiceException.hasMatch(tail)) {
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+final _silentDeclaration = RegExp(
+  r'(?:本镜|本段|本场|此镜|整镜|全镜|整段|全段|全程)?\s*'
+  r'(?:无|没有|不含|不使用)\s*(?:任何|其他)?\s*(?:人声)?(?:台词|对白)'
+  r'|\bno\s+(?:spoken\s+)?(?:dialogue|lines)\b',
+  caseSensitive: false,
+);
+
+final _silentVoiceException = RegExp(r'旁白|画外|内心|独白|voice-?over|narration');
+
 /// 引号前的说话人：优先已知角色名，其次「名字（画外）：」这类紧邻前缀。
 ///
 /// 只在同一句里找：跨过句号后的人名属于上一句的叙述，安到这句台词上是错的。
