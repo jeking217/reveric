@@ -43,6 +43,9 @@ class ProductionDialogueService {
   Future<List<ProductionClipDialogueRow>> stored(String clipId) =>
       _dao.linesFor(clipId);
 
+  /// 这一镜是否提取过台词（含已被覆盖的旧行）。
+  Future<bool> hasStored(String clipId) => _dao.hasHistory(clipId);
+
   /// 读该片段当前的台词：有存储按存储，没有就按规范算一份（不落库）。
   Future<List<ProductionDialogueLine>> resolve(ProductionClipRow clip) async {
     final rows = await stored(clip.id);
@@ -196,7 +199,11 @@ class ProductionDialogueService {
             '镜头提示词：\n${clip.prompt}',
       ),
     ], timeout: const Duration(seconds: 40));
-    return _parseAiLines(response);
+    final parsed = _parseAiLines(response);
+    if (parsed == null) {
+      throw StateError('Dialogue extraction response is not a JSON array.');
+    }
+    return parsed;
   }
 
   /// 把智能体提取结果写进片段台词。
@@ -232,24 +239,27 @@ class ProductionDialogueService {
   }
 
   /// 宽松解析：模型偶尔带说明文字或代码块，取第一个完整数组。
-  List<ProductionDialogueLine> _parseAiLines(String response) {
+  ///
+  /// 解析不出数组时返回 null —— 这一镜「确实没有台词」应当是模型明确给出 `[]`，
+  /// 不能拿解析失败当空结果去清空已有台词。
+  List<ProductionDialogueLine>? _parseAiLines(String response) {
     final start = response.indexOf('[');
     final end = response.lastIndexOf(']');
     if (start < 0 || end <= start) {
       _log.warning(
         'dialogue extraction returned no array: ${response.length} chars',
       );
-      return const [];
+      return null;
     }
     final Object? decoded;
     try {
       decoded = jsonDecode(response.substring(start, end + 1));
     } on FormatException catch (error) {
       _log.warning('dialogue extraction returned invalid JSON: $error');
-      return const [];
+      return null;
     }
     if (decoded is! List) {
-      return const [];
+      return null;
     }
     final lines = <ProductionDialogueLine>[];
     for (final item in decoded) {

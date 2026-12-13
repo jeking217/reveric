@@ -378,30 +378,8 @@ void main() {
                 );
               }
               if (keyboard) {
-                playback.player.value = playback.player.value.copyWith(
-                  duration: const Duration(seconds: 12),
-                  position: const Duration(seconds: 3),
-                );
+                // 预览只保留播放/暂停与关闭；快进快退改由上一个/下一个按钮承担。
                 await tester.sendKeyEvent(LogicalKeyboardKey.space);
-                expect(playback.player.value.isPlaying, isFalse);
-                await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-                expect(
-                  playback.player.value.position,
-                  const Duration(seconds: 8),
-                );
-                await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-                expect(
-                  playback.player.value.position,
-                  const Duration(seconds: 12),
-                );
-                await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-                expect(
-                  playback.player.value.position,
-                  const Duration(seconds: 7),
-                );
-                await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-                await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-                expect(playback.player.value.position, Duration.zero);
                 expect(playback.player.value.isPlaying, isFalse);
                 await tester.sendKeyEvent(LogicalKeyboardKey.space);
                 expect(playback.player.value.isPlaying, isTrue);

@@ -1,4 +1,4 @@
-// 职责: 片段问题记录的提交、订阅与智能体处理 — 先记录问题，处理时写回结论与状态。
+// 职责: 片段问题记录的提交、订阅与智能体处理 — 先记录问题，处理时直接改写提示词与台词。
 // 关联文件:
 //   lib/shared/database/novel_content_daos/production_issue_dao.dart
 //   lib/shared/services/production/dialogue_service.dart
@@ -6,18 +6,26 @@
 // 遵循的 Rules:
 //   .agents/rules/service-naming.md
 //   .agents/rules/ai-calling.md
+import 'dart:convert';
+
 import '../../database/novel_content_database.dart';
 import '../../logger/app_logger.dart';
 import '../../models/ai_chat_models.dart';
+import '../../models/production/dialogue.dart';
+import '../../models/storyboard/prompt.dart';
 import '../ai/chat.dart';
 import 'dialogue_service.dart';
+
+/// 把智能体给出的修复结果写回片段；由界面层提供，走正常的画布保存链路。
+typedef ProductionPromptApply =
+    Future<void> Function(ProductionClipRow clip, String prompt);
 
 /// 问题处理流程
 ///
 /// 1. 预览窗口提交问题只落库（pending），不触发任何处理，便于后期批量处理。
-/// 2. 点「处理」把记录置为 processing，交给质检智能体读该片段内容给出结论，
-///    完成后写回 resolved / failed 与 [ProductionClipIssueRow.result]。
-/// 3. 记录只增不删，重新处理会覆盖上一次的结论。
+/// 2. 点「处理」把记录置为 processing，交给分镜修复智能体读该片段内容，
+///    直接产出修复后的提示词与台词并写回片段，而不只是给建议。
+/// 3. 处理结束写回 resolved（含修改说明）/ failed（含原因），记录只增不删。
 class ProductionIssueService {
   ProductionIssueService(this.db);
   final NovelContentDatabase db;
@@ -44,10 +52,14 @@ class ProductionIssueService {
     return db.productionIssueDao.insertIssue(clipId, text);
   }
 
-  /// 让质检智能体处理一条问题：先置处理中，再写回结论。
+  /// 让分镜修复智能体处理一条问题：先置处理中，再把修复结果写回片段。
   ///
-  /// 后台调用，失败也写回 failed 说明，不向界面抛错；重复处理中的记录直接跳过。
-  Future<void> handle(String issueId, {required AiClient aiClient}) async {
+  /// 后台调用，失败也写回 failed 说明，不向界面抛错；处理中的记录直接跳过。
+  Future<void> handle(
+    String issueId, {
+    required AiClient aiClient,
+    required ProductionPromptApply applyPrompt,
+  }) async {
     final issue = await db.productionIssueDao.getById(issueId);
     if (issue == null || issue.status == statusProcessing) {
       return;
@@ -72,37 +84,68 @@ class ProductionIssueService {
       return;
     }
     await db.productionIssueDao.setStatus(issueId, statusProcessing);
+    final dialogue = ProductionDialogueService(db);
     try {
-      final dialogue = await ProductionDialogueService(db).resolve(clip);
-      final lines = dialogue
-          .map((line) => '${line.character ?? '未标注'}：${line.text}')
-          .join('\n');
+      final lines = await dialogue.resolve(clip);
       final response = await aiClient.chatCompletionDetached([
         AiMessage.system(
           id: 'production_issue_sys',
           content:
-              '你是短剧分镜质检智能体。根据镜头信息与用户反馈的问题，判断问题出在哪，'
-              '并给出可以直接执行的处理建议（改提示词、换参考、重生成、调台词等）。'
-              '按「【问题定位】」「【处理建议】」两段输出纯文本，不要客套话，不要编造镜头里没有的信息。',
+              '你是短剧分镜修复智能体。读镜头提示词、规格、台词与用户反馈，'
+              '直接给出修复后的完整提示词，不要给建议、不要解释流程。\n'
+              '要求：\n'
+              '1. 只改与问题相关的部分，保留原有段落结构、时间轴、镜头语言，'
+              '以及提示词里的引用标签（形如 <ref input_id="…" label="…" />），'
+              '这些标签必须原样保留，不能删改。\n'
+              '2. 修复后的提示词要自洽：不能出现「本镜无台词」却列出台词这类矛盾。\n'
+              '3. 若问题涉及台词，同时给出修复后的台词列表（只含这一镜能听到的台词），'
+              '说话人只写提示词里明确出现的人名，认不出就留空。\n'
+              '4. 只输出 JSON：{"prompt":"完整提示词","dialogue":[{"character":"","text":""}],'
+              '"summary":"一句话说明改了什么"}。'
+              '图片片段不要输出 dialogue；无需改台词就不给 dialogue 字段。',
         ),
         AiMessage.user(
           id: 'production_issue_usr',
           content:
               '镜头：${clip.title.trim().isEmpty ? '未命名' : clip.title}\n'
               '类型：${clip.kind} · ${clip.ratio} · ${clip.resolution}\n'
-              '提示词：\n${clip.prompt.trim().isEmpty ? '（空）' : clip.prompt}\n'
-              '台词：\n${lines.isEmpty ? '（无）' : lines}\n'
+              '当前提示词：\n${clip.prompt.trim().isEmpty ? '（空）' : clip.prompt}\n'
+              '当前台词：\n'
+              '${lines.isEmpty ? '（无）' : lines.map((line) => '${line.character ?? '未标注'}：${line.text}').join('\n')}\n'
               '用户反馈的问题：\n${issue.content}',
         ),
-      ], timeout: const Duration(seconds: 90));
-      final result = response.trim();
-      if (result.isEmpty) {
-        throw StateError('empty issue handling result');
+      ], timeout: const Duration(seconds: 120));
+      final fix = _parseFix(response);
+      final applied = <String>[];
+      final fixedPrompt = fix.prompt.trim();
+      if (fixedPrompt.isNotEmpty && fixedPrompt != clip.prompt.trim()) {
+        _requireReferencesKept(clip.prompt, fixedPrompt);
+        // 保存链路会校验提示词与引用，写不进去就算处理失败。
+        await applyPrompt(clip, fixedPrompt);
+        applied.add('提示词');
+      }
+      if (clip.kind != 'image' && fix.dialogue != null) {
+        await dialogue.saveExtracted(
+          clip.id,
+          fix.dialogue!,
+          source: ProductionDialogueService.sourceAi,
+        );
+        applied.add('台词');
+      }
+      if (applied.isEmpty) {
+        await db.productionIssueDao.setStatus(
+          issueId,
+          statusFailed,
+          result: '智能体没有给出可用修改：${fix.summary.isEmpty ? '未说明原因' : fix.summary}',
+        );
+        return;
       }
       await db.productionIssueDao.setStatus(
         issueId,
         statusResolved,
-        result: result,
+        result:
+            '已更新${applied.join('、')}。\n\n'
+            '${fix.summary.isEmpty ? '处理完成，可在右侧提示词与台词面板核对。' : fix.summary}',
       );
     } catch (error, stackTrace) {
       _log.error(
@@ -116,5 +159,66 @@ class ProductionIssueService {
         result: '处理失败：$error',
       );
     }
+  }
+
+  /// 改写后的提示词必须保留原有的引用标签：丢掉标签会让生成时用不到参考素材。
+  void _requireReferencesKept(String before, String after) {
+    final originals = {
+      for (final ref in StoryboardPrompt.parse(before).references) ref.inputId,
+    };
+    if (originals.isEmpty) {
+      return;
+    }
+    final kept = {
+      for (final ref in StoryboardPrompt.parse(after).references) ref.inputId,
+    };
+    if (originals.every(kept.contains)) {
+      return;
+    }
+    throw StateError('智能体改写的提示词丢失了参考素材标签，已放弃写入。');
+  }
+
+  /// 宽松解析修复结果：模型偶尔带代码块或说明文字，取最外层的对象。
+  ({String prompt, List<ProductionDialogueLine>? dialogue, String summary})
+  _parseFix(String response) {
+    final start = response.indexOf('{');
+    final end = response.lastIndexOf('}');
+    if (start < 0 || end <= start) {
+      throw StateError('智能体没有返回修复结果');
+    }
+    final Object? decoded = jsonDecode(response.substring(start, end + 1));
+    if (decoded is! Map) {
+      throw StateError('智能体返回的修复结果格式不正确');
+    }
+    final lines = _parseDialogue(decoded['dialogue']);
+    return (
+      prompt: (decoded['prompt'] as String? ?? '').trim(),
+      dialogue: lines,
+      summary: (decoded['summary'] as String? ?? '').trim(),
+    );
+  }
+
+  /// 修复后的台词；字段缺失表示不改台词，空数组表示这一镜没有台词。
+  List<ProductionDialogueLine>? _parseDialogue(Object? raw) {
+    if (raw is! List) {
+      return null;
+    }
+    final lines = <ProductionDialogueLine>[];
+    for (final item in raw) {
+      if (item is! Map) {
+        continue;
+      }
+      final text = (item['text'] as String? ?? '').trim();
+      if (text.isEmpty) {
+        continue;
+      }
+      final speaker = (item['character'] as String? ?? '').trim();
+      lines.add((
+        characterId: null,
+        character: speaker.isEmpty ? null : speaker,
+        text: text,
+      ));
+    }
+    return lines;
   }
 }

@@ -18,9 +18,7 @@ import '../../../../shared/localization/app_localization.dart';
 import '../../../../shared/localization/locale_keys.dart';
 import '../../../../shared/services/production/canvas_service.dart';
 import '../../../../shared/theme/theme.dart';
-import '../clip_preview.dart';
 import '../node_card.dart';
-import '../support.dart' show previewProductionAsset, productionRun;
 import '../task_status.dart';
 
 /// 列表条目：节点、所属片段、已解析的标题与副标题、被引用次数、可预览的结果资产。
@@ -40,11 +38,15 @@ class ProductionGridCard extends HookWidget {
     required this.service,
     required this.entry,
     required this.onOpen,
+    this.onPreview,
     this.taskActions,
   });
   final ProductionCanvasService service;
   final ProductionGridEntry entry;
   final VoidCallback onOpen;
+
+  /// 有可预览结果时的入口；由列表统一传入，才能在同列表里前后切换。
+  final VoidCallback? onPreview;
   final ProductionTaskActions? taskActions;
 
   @override
@@ -65,23 +67,11 @@ class ProductionGridCard extends HookWidget {
         borderRadius: radius,
         child: InkWell(
           onTap: () {
-            if (assetId == null) {
+            if (assetId == null || onPreview == null) {
               onOpen();
               return;
             }
-            final clip = entry.clip;
-            productionRun(
-              context,
-              () => clip == null
-                  ? previewProductionAsset(context, service, assetId)
-                  : previewProductionClip(
-                      context,
-                      service: service,
-                      node: node,
-                      clip: clip,
-                      assetId: assetId,
-                    ),
-            );
+            onPreview!();
           },
           borderRadius: radius,
           child: Padding(

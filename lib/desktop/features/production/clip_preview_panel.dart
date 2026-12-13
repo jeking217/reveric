@@ -11,6 +11,8 @@
 //   .agents/rules/hooks.md
 //   .agents/rules/design-system.md
 //   .agents/rules/i18n.md
+import 'dart:async';
+
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,6 +56,16 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
     final busy = useState(false);
     final extracting = useState(false);
     final syncing = useState(false);
+    // 提示词可能被智能体改过（问题处理），面板跟着库里的最新值走。
+    final liveClip = useStream(
+      useMemoized(
+        () => (service.db.select(
+          service.db.productionClips,
+        )..where((table) => table.id.equals(clip.id))).watchSingleOrNull(),
+        [service, clip.id],
+      ),
+    );
+    final current = liveClip.data ?? clip;
     final prompt = useMemoized(
       () =>
           ProductionPromptController(clip.prompt)
@@ -62,12 +74,27 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
     );
     useEffect(() => prompt.dispose, [prompt]);
     useListenable(prompt);
-    final edited = prompt.source != clip.prompt;
+    // 记录上一次从库里读到的提示词：库里的值变了、而用户没手动改过，就跟着更新。
+    final baseline = useRef(clip.prompt);
+    useEffect(() {
+      final storedPrompt = current.prompt;
+      if (storedPrompt == baseline.value) {
+        return null;
+      }
+      if (prompt.source == baseline.value) {
+        prompt.text = prompt.encode(storedPrompt);
+        prompt.selection = TextSelection.collapsed(offset: prompt.text.length);
+      }
+      baseline.value = storedPrompt;
+      return null;
+    }, [current.prompt, prompt]);
+    final edited = prompt.source != current.prompt;
 
     final dialogue = useMemoized(() => ProductionDialogueService(service.db), [
       service,
     ]);
-    // 台词有存储就按存储显示；没有（旧片段或提取失败）按规范临时推算一份。
+    // 台词有存储就按存储显示；从没提取过的旧片段才按规范临时推算一份。
+    // 提取过但结果是空，说明这一镜确实没有台词，不能再用场次对白兜底。
     final stored = useStream(
       useMemoized(() => dialogue.watch(clip.id), [dialogue, clip.id]),
     );
@@ -80,16 +107,27 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
         return null;
       }
       var cancelled = false;
-      dialogue.extract(clip).then((result) {
+      Future<void> compute() async {
+        if (await dialogue.hasStored(clip.id)) {
+          if (!cancelled) {
+            fallbackLines.value = const [];
+            fallbackSource.value = null;
+            computed.value = true;
+          }
+          return;
+        }
+        final result = await dialogue.extract(current);
         if (cancelled) {
           return;
         }
         fallbackLines.value = result.lines;
         fallbackSource.value = result.source;
         computed.value = true;
-      });
+      }
+
+      unawaited(compute());
       return () => cancelled = true;
-    }, [dialogue, clip.id, clip.prompt, storedEmpty]);
+    }, [dialogue, clip.id, current.prompt, storedEmpty]);
 
     final rows = stored.data ?? const <ProductionClipDialogueRow>[];
     final storedLines = <ProductionDialogueLine>[
@@ -125,19 +163,22 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
     // 只有视频分镜的台词藏在提示词里，音频片段本身就是那句台词。
     final canExtract =
         dialogueKnown &&
-        clip.kind == 'video' &&
+        current.kind == 'video' &&
         lines.isEmpty &&
-        clip.prompt.trim().isNotEmpty;
+        current.prompt.trim().isNotEmpty;
     // 手动同步：从提示词与场次对白重新提取，覆盖存储的台词（音频只有提示词）。
     final canSync =
-        dialogueKnown && clip.kind != 'image' && clip.prompt.trim().isNotEmpty;
+        dialogueKnown &&
+        current.kind != 'image' &&
+        current.prompt.trim().isNotEmpty;
 
     String sourceLabel() => context.t(switch (source) {
       ProductionDialogueService.sourceAi =>
         LocaleKeys.productionPreviewDialogueAi,
       ProductionDialogueService.sourcePrompt =>
         LocaleKeys.productionPreviewDialoguePrompt,
-      _ when clip.kind == 'audio' => LocaleKeys.productionPreviewDialogueAudio,
+      _ when current.kind == 'audio' =>
+        LocaleKeys.productionPreviewDialogueAudio,
       _ => LocaleKeys.productionPreviewDialogueScene,
     });
 
@@ -152,8 +193,8 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
         await productionRun(context, () async {
           await service.saveDraft(
             nodeId: node.id,
-            values: {...service.shots.snapshot(clip), 'prompt': text},
-            inputs: clip.inputs,
+            values: {...service.shots.snapshot(current), 'prompt': text},
+            inputs: current.inputs,
             overlay: ref.read(
               workOverlayServiceProvider((
                 path: service.db.contentDatabasePath,
@@ -208,6 +249,16 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
       prompt.selection = TextSelection.collapsed(offset: prompt.text.length);
     }
 
+    /// 提取结果整体覆盖存储；空结果也算有效——说明这一镜确实没有台词。
+    Future<bool> persistDialogue(List<ProductionDialogueLine> lines) async {
+      await dialogue.saveExtracted(
+        clip.id,
+        lines,
+        source: ProductionDialogueService.sourceAi,
+      );
+      return lines.isNotEmpty;
+    }
+
     Future<void> extractWithAi() async {
       final client = aiClient;
       if (client == null || extracting.value) {
@@ -215,14 +266,26 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
       }
       extracting.value = true;
       try {
-        final extracted = await dialogue.extractWithAi(client, clip);
-        if (extracted.isEmpty) {
-          throw StateError('no dialogue found in prompt');
+        final extracted = await dialogue.extractWithAi(client, current);
+        final hasLines = await persistDialogue(extracted);
+        if (!context.mounted) {
+          return;
         }
-        await dialogue.saveExtracted(
-          clip.id,
-          extracted,
-          source: ProductionDialogueService.sourceAi,
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: DialogToast(
+              variant: hasLines
+                  ? DialogToastVariant.success
+                  : DialogToastVariant.info,
+              child: Text(
+                context.t(
+                  hasLines
+                      ? LocaleKeys.productionPreviewDialogueExtracted
+                      : LocaleKeys.productionPreviewDialogueSyncedEmpty,
+                ),
+              ),
+            ),
+          ),
         );
       } catch (_) {
         if (!context.mounted) {
@@ -252,24 +315,23 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
       }
       syncing.value = true;
       try {
-        final extracted = await dialogue.syncWithAi(client, clip);
-        if (extracted.isEmpty) {
-          throw StateError('no dialogue found in shot content');
-        }
-        await dialogue.saveExtracted(
-          clip.id,
-          extracted,
-          source: ProductionDialogueService.sourceAi,
-        );
+        final extracted = await dialogue.syncWithAi(client, current);
+        final hasLines = await persistDialogue(extracted);
         if (!context.mounted) {
           return;
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: DialogToast(
-              variant: DialogToastVariant.success,
+              variant: hasLines
+                  ? DialogToastVariant.success
+                  : DialogToastVariant.info,
               child: Text(
-                context.t(LocaleKeys.productionPreviewDialogueSynced),
+                context.t(
+                  hasLines
+                      ? LocaleKeys.productionPreviewDialogueSynced
+                      : LocaleKeys.productionPreviewDialogueSyncedEmpty,
+                ),
               ),
             ),
           ),
@@ -295,7 +357,7 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
       }
     }
 
-    final showDialogue = clip.kind != 'image';
+    final showDialogue = current.kind != 'image';
 
     final promptBox = DecoratedBox(
       decoration: BoxDecoration(
@@ -341,7 +403,7 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
               const SizedBox(width: RevericSpacing.xs),
               Expanded(
                 child: Text(
-                  _specLabel(clip) ?? '',
+                  _specLabel(current) ?? '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: typo.uiTiny.copyWith(color: colors.textMuted),
@@ -382,7 +444,7 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
                   onPressed: busy.value
                       ? null
                       : () {
-                          prompt.text = prompt.encode(clip.prompt);
+                          prompt.text = prompt.encode(current.prompt);
                           prompt.selection = TextSelection.collapsed(
                             offset: prompt.text.length,
                           );
@@ -425,7 +487,7 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
                         ? ''
                         : lines.isEmpty
                         ? context.t(
-                            clip.prompt.trim().isEmpty
+                            current.prompt.trim().isEmpty
                                 ? LocaleKeys.productionPreviewDialogueNoPrompt
                                 : LocaleKeys.productionPreviewDialogueEmpty,
                           )

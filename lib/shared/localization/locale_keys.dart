@@ -557,6 +557,10 @@ abstract final class LocaleKeys {
       'screenplay.production.previewDialogueSync';
   static const productionPreviewDialogueSynced =
       'screenplay.production.previewDialogueSynced';
+  static const productionPreviewDialogueSyncedEmpty =
+      'screenplay.production.previewDialogueSyncedEmpty';
+  static const productionPreviewDialogueExtracted =
+      'screenplay.production.previewDialogueExtracted';
   static const productionPreviewDialogueSyncFailed =
       'screenplay.production.previewDialogueSyncFailed';
   static const productionPreviewIssueFeedback =
@@ -565,6 +569,12 @@ abstract final class LocaleKeys {
       'screenplay.production.previewIssueFeedbackHint';
   static const productionPreviewIssueSubmit =
       'screenplay.production.previewIssueSubmit';
+  static const productionPreviewIssueSubmitHint =
+      'screenplay.production.previewIssueSubmitHint';
+  static const productionPreviewIssueSave =
+      'screenplay.production.previewIssueSave';
+  static const productionPreviewIssueSaveHint =
+      'screenplay.production.previewIssueSaveHint';
   static const productionPreviewIssueSubmitted =
       'screenplay.production.previewIssueSubmitted';
   static const productionPreviewIssueRecords =
@@ -2562,6 +2572,8 @@ abstract final class LocaleKeys {
   static const mediaLoadFailed = 'assets.media_load_failed';
   static const mediaPreviewFailed = 'assets.media_preview_failed';
   static const mediaVideoShortcuts = 'assets.media_video_shortcuts';
+  static const mediaPrevious = 'assets.media_previous';
+  static const mediaNext = 'assets.media_next';
   static const mediaExportFailed = 'assets.media_export_failed';
   static const mediaDeleteConfirm = 'assets.media_delete_confirm';
   static const assetLibraryTitle = 'assets.library_title';

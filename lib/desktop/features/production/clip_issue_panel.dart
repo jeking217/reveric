@@ -1,4 +1,4 @@
-// 职责: 片段预览底部的问题反馈与问题记录 — 提交只入库，记录可查看处理结论。
+// 职责: 片段预览底部的问题反馈与问题记录 — 保存只入库，提交同时驱动智能体处理。
 // 关联文件:
 //   lib/desktop/features/production/clip_preview.dart
 //   lib/desktop/features/asset/media_preview.dart
@@ -23,6 +23,7 @@ import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/providers/ai_providers.dart';
+import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/services/production/issue_service.dart';
 import '../../../shared/theme/theme.dart';
@@ -37,9 +38,11 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
   const ProductionClipIssuePanel({
     super.key,
     required this.service,
+    required this.node,
     required this.clip,
   });
   final ProductionCanvasService service;
+  final CanvasNode node;
   final ProductionClipRow clip;
 
   @override
@@ -55,17 +58,37 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
     final submitting = useState(false);
     final aiClient = ref.watch(aiServiceAsyncProvider(null)).asData?.value;
 
-    Future<void> submit() async {
+    // 智能体修复提示词走正常的画布保存链路：校验引用、记历史、刷新台词规则。
+    Future<void> applyPromptFix(ProductionClipRow target, String prompt) {
+      return service.saveDraft(
+        nodeId: node.id,
+        values: {...service.shots.snapshot(target), 'prompt': prompt},
+        inputs: target.inputs,
+        overlay: ref.read(
+          workOverlayServiceProvider((
+            path: service.db.contentDatabasePath,
+            novelId: service.novelId,
+          )),
+        ),
+      );
+    }
+
+    /// 保存问题；[handleNow] 为 true 时紧接着让智能体立刻处理。
+    Future<void> submit({required bool handleNow}) async {
       final text = controller.text.trim();
       if (text.isEmpty || submitting.value) {
         return;
       }
       submitting.value = true;
       try {
-        await productionRun(
-          context,
-          () => service.issues.submit(clip.id, text),
-        );
+        String? issueId;
+        await productionRun(context, () async {
+          issueId = await service.issues.submit(clip.id, text);
+        });
+        final submittedId = issueId;
+        if (submittedId == null) {
+          return;
+        }
         controller.clear();
         if (!context.mounted) {
           return;
@@ -78,6 +101,29 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
                 context.t(LocaleKeys.productionPreviewIssueSubmitted),
               ),
             ),
+          ),
+        );
+        if (!handleNow) {
+          return;
+        }
+        final client = aiClient;
+        if (client == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: DialogToast(
+                variant: DialogToastVariant.warning,
+                child: Text(context.t(LocaleKeys.productionPreviewIssueNoAi)),
+              ),
+            ),
+          );
+          return;
+        }
+        // 问题已入库，处理在后台跑；状态与结果通过列表订阅回到界面。
+        unawaited(
+          service.issues.handle(
+            submittedId,
+            aiClient: client,
+            applyPrompt: applyPromptFix,
           ),
         );
       } finally {
@@ -101,7 +147,13 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
         return;
       }
       // 状态先落成处理中，关掉预览也会继续跑完。
-      unawaited(service.issues.handle(issue.id, aiClient: client));
+      unawaited(
+        service.issues.handle(
+          issue.id,
+          aiClient: client,
+          applyPrompt: applyPromptFix,
+        ),
+      );
     }
 
     void openDetail(ProductionClipIssueRow issue) {
@@ -136,42 +188,81 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
                     borderRadius: BorderRadius.circular(RevericRadius.medium),
                     border: Border.all(color: colors.borderSubtle),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: RevericSpacing.sm,
-                      vertical: RevericSpacing.xs,
-                    ),
-                    child: TextField(
-                      controller: controller,
-                      maxLines: null,
-                      expands: true,
-                      textAlignVertical: TextAlignVertical.top,
-                      style: typo.uiSmall,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        hintText: context.t(
-                          LocaleKeys.productionPreviewIssueFeedbackHint,
+                  child: Stack(
+                    children: [
+                      // 输入区自己撑满，底部留出按钮高度，文字不会被按钮压住。
+                      Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            RevericSpacing.sm,
+                            RevericSpacing.xs,
+                            RevericSpacing.sm,
+                            36,
+                          ),
+                          child: TextField(
+                            controller: controller,
+                            maxLines: null,
+                            expands: true,
+                            textAlignVertical: TextAlignVertical.top,
+                            style: typo.uiSmall,
+                            decoration: InputDecoration(
+                              isDense: true,
+                              border: InputBorder.none,
+                              hintText: context.t(
+                                LocaleKeys.productionPreviewIssueFeedbackHint,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      // 保存只入库等批量处理；提交入库后立刻让智能体处理。
+                      Positioned(
+                        right: RevericSpacing.xs,
+                        bottom: RevericSpacing.xs,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Tooltip(
+                              message: context.t(
+                                LocaleKeys.productionPreviewIssueSaveHint,
+                              ),
+                              child: RevericButton.text(
+                                label: context.t(
+                                  LocaleKeys.productionPreviewIssueSave,
+                                ),
+                                size: RevericButtonSize.compact,
+                                onPressed:
+                                    controller.text.trim().isEmpty ||
+                                        submitting.value
+                                    ? null
+                                    : () => submit(handleNow: false),
+                              ),
+                            ),
+                            const SizedBox(width: RevericSpacing.xs),
+                            Tooltip(
+                              message: context.t(
+                                LocaleKeys.productionPreviewIssueSubmitHint,
+                              ),
+                              child: RevericButton.primary(
+                                icon: RevericIcons.arrow_upward_rounded,
+                                label: context.t(
+                                  LocaleKeys.productionPreviewIssueSubmit,
+                                ),
+                                size: RevericButtonSize.compact,
+                                loading: submitting.value,
+                                onPressed:
+                                    controller.text.trim().isEmpty ||
+                                        submitting.value
+                                    ? null
+                                    : () => submit(handleNow: true),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(height: RevericSpacing.xs),
-              Row(
-                children: [
-                  const Spacer(),
-                  RevericButton.primary(
-                    icon: RevericIcons.arrow_upward_rounded,
-                    label: context.t(LocaleKeys.productionPreviewIssueSubmit),
-                    size: RevericButtonSize.compact,
-                    loading: submitting.value,
-                    onPressed:
-                        controller.text.trim().isEmpty || submitting.value
-                        ? null
-                        : submit,
-                  ),
-                ],
               ),
             ],
           ),

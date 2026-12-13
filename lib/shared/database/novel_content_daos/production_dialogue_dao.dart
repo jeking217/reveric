@@ -49,6 +49,18 @@ class ProductionDialogueDao extends DatabaseAccessor<NovelContentDatabase>
         .watch();
   }
 
+  /// 是否写过台词（含被替换掉的旧行）。
+  ///
+  /// 用来区分「从没提取过」和「提取结果就是空」：后者不能被场次对白再兜底显示。
+  Future<bool> hasHistory(String clipId) async {
+    final count = productionClipDialogues.id.count();
+    final query = selectOnly(productionClipDialogues)
+      ..addColumns([count])
+      ..where(productionClipDialogues.clipId.equals(clipId));
+    final row = await query.getSingle();
+    return (row.read(count) ?? 0) > 0;
+  }
+
   /// 用 [lines] 整体替换该片段的台词。
   ///
   /// 重新提取不是增量编辑，旧行直接软删，避免顺序与来源互相穿插。

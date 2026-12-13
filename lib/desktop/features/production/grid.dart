@@ -21,7 +21,9 @@ import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/theme/theme.dart';
+import 'clip_preview.dart';
 import 'grid/card.dart';
+import 'support.dart' show previewProductionAsset, productionRun;
 import 'task_status.dart';
 
 String productionGridKind(CanvasNode node, ProductionClipRow? clip) =>
@@ -218,6 +220,18 @@ class ProductionNodeGrid extends HookWidget {
           kind != 'segment' ||
           sceneOf(n) == activeScene;
     }).toList();
+    // 已采用结果、可预览的条目：预览窗口按这份顺序做上一个/下一个。
+    final previewTargets = <ProductionPreviewTarget>[];
+    final previewIndexByNode = <String, int>{};
+    for (final node in visible) {
+      final clip = byId[node.clipId];
+      final assetId = productionPreviewAssetId(node, clip, assetsById);
+      if (clip == null || assetId == null) {
+        continue;
+      }
+      previewIndexByNode[node.id] = previewTargets.length;
+      previewTargets.add((node: node, clip: clip, assetId: assetId));
+    }
     final filters = {
       'character': LocaleKeys.productionCharacter,
       'location': LocaleKeys.productionLocation,
@@ -339,6 +353,31 @@ class ProductionNodeGrid extends HookWidget {
                       entry: entry,
                       taskActions: taskActions,
                       onOpen: () => onOpen(node),
+                      onPreview: entry.previewAssetId == null
+                          ? null
+                          : () {
+                              final index = previewIndexByNode[node.id];
+                              if (index == null) {
+                                productionRun(
+                                  context,
+                                  () => previewProductionAsset(
+                                    context,
+                                    service,
+                                    entry.previewAssetId!,
+                                  ),
+                                );
+                                return;
+                              }
+                              productionRun(
+                                context,
+                                () => previewProductionClip(
+                                  context,
+                                  service: service,
+                                  targets: previewTargets,
+                                  index: index,
+                                ),
+                              );
+                            },
                     );
                   },
                 ),

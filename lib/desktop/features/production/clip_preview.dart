@@ -1,4 +1,4 @@
-// 职责: 打开制作片段的预览窗口 — 媒体播放，右侧带提示词编辑与台词清单，底部提交问题。
+// 职责: 打开制作片段的预览窗口 — 媒体播放，右侧带提示词编辑与台词清单，底部问题反馈，支持前后切换。
 // 关联文件:
 //   lib/desktop/features/production/grid/card.dart
 //   lib/desktop/features/production/clip_preview_panel.dart
@@ -9,40 +9,146 @@
 //   .agents/rules/hooks.md
 import 'package:material_ui/material_ui.dart';
 import '../../../shared/database/novel_content_database.dart';
+import '../../../shared/localization/app_localization.dart';
+import '../../../shared/localization/locale_keys.dart';
+import '../../../shared/theme/theme.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../asset/media_preview.dart';
 import 'clip_issue_panel.dart';
 import 'clip_preview_panel.dart';
 
+/// 预览可以在同一列表里前后切换的一条片段。
+typedef ProductionPreviewTarget = ({
+  CanvasNode node,
+  ProductionClipRow clip,
+  String assetId,
+});
+
 /// 片段预览：标题用片段名，右侧面板展示这次生成的提示词与该段台词。
 ///
-/// 没有提示词的片段（人物/地点肖像这类由档案组装的）只当普通预览，不给空输入框。
+/// 传入同列表里已采用结果的片段即可用底部按钮前后切换；没有提示词的片段
+/// （人物/地点肖像这类由档案组装的）只当普通预览，不给空输入框。
 Future<void> previewProductionClip(
   BuildContext context, {
   required ProductionCanvasService service,
-  required CanvasNode node,
-  required ProductionClipRow clip,
-  required String assetId,
-}) async {
-  final asset = await service.requireAsset(assetId);
-  final file = await service.requireFile(asset.path!, type: asset.type);
-  if (!context.mounted) {
-    return;
-  }
-  final title = clip.title.trim();
-  final hasPrompt = clip.prompt.trim().isNotEmpty;
-  await showDialog<void>(
+  required List<ProductionPreviewTarget> targets,
+  required int index,
+}) {
+  return showDialog<void>(
     context: context,
-    builder: (_) => MediaPreviewDialog.file(
-      path: file.path,
-      type: file.type,
-      name: title.isEmpty ? file.name : title,
-      autoplay: file.type == 'video',
-      pathResolver: service.library,
-      detail: hasPrompt
-          ? ProductionClipPreviewPanel(service: service, node: node, clip: clip)
-          : null,
-      footer: ProductionClipIssuePanel(service: service, clip: clip),
-    ),
+    builder: (_) =>
+        _ClipPreviewFlow(service: service, targets: targets, index: index),
   );
 }
+
+/// 预览窗口本体：保留当前在同列表里的位置，切片段时重新解析文件。
+class _ClipPreviewFlow extends StatefulWidget {
+  const _ClipPreviewFlow({
+    required this.service,
+    required this.targets,
+    required this.index,
+  });
+  final ProductionCanvasService service;
+  final List<ProductionPreviewTarget> targets;
+  final int index;
+
+  @override
+  State<_ClipPreviewFlow> createState() => _ClipPreviewFlowState();
+}
+
+class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
+  late int _index = widget.index;
+  late Future<_ResolvedTarget> _resolved = _resolve();
+
+  /// 上一个已解析好的片段：切片段时先留着旧画面，不闪一版加载中。
+  _ResolvedTarget? _shown;
+
+  Future<_ResolvedTarget> _resolve() async {
+    final target = widget.targets[_index];
+    final asset = await widget.service.requireAsset(target.assetId);
+    final file = await widget.service.requireFile(
+      asset.path!,
+      type: asset.type,
+    );
+    return (target: target, file: file);
+  }
+
+  void _step(int delta) {
+    final next = _index + delta;
+    if (next < 0 || next >= widget.targets.length) {
+      return;
+    }
+    setState(() {
+      _index = next;
+      _resolved = _resolve();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<_ResolvedTarget>(
+      future: _resolved,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Dialog(
+            child: Padding(
+              padding: const EdgeInsets.all(RevericSpacing.x2l),
+              child: Text(
+                context.t(LocaleKeys.productionFailed),
+                style: RevericTheme.typographyOf(context).uiSmall,
+              ),
+            ),
+          );
+        }
+        final resolved = snapshot.data;
+        if (resolved != null) {
+          _shown = resolved;
+        }
+        final visible = resolved ?? _shown;
+        if (visible == null) {
+          return const Dialog(
+            child: SizedBox(
+              width: 160,
+              height: 120,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
+        final target = visible.target;
+        final file = visible.file;
+        final clip = target.clip;
+        final title = clip.title.trim();
+        final hasPrompt = clip.prompt.trim().isNotEmpty;
+        return MediaPreviewDialog.file(
+          // 切片段要整体重建：播放器、面板都按新片段重新初始化。
+          key: ValueKey(file.path),
+          path: file.path,
+          type: file.type,
+          name: title.isEmpty ? file.name : title,
+          autoplay: file.type == 'video',
+          pathResolver: widget.service.library,
+          detail: hasPrompt
+              ? ProductionClipPreviewPanel(
+                  service: widget.service,
+                  node: target.node,
+                  clip: clip,
+                )
+              : null,
+          footer: ProductionClipIssuePanel(
+            service: widget.service,
+            node: target.node,
+            clip: clip,
+          ),
+          showNavigation: true,
+          onPrevious: _index > 0 ? () => _step(-1) : null,
+          onNext: _index < widget.targets.length - 1 ? () => _step(1) : null,
+        );
+      },
+    );
+  }
+}
+
+typedef _ResolvedTarget = ({
+  ProductionPreviewTarget target,
+  ProductionMediaFile file,
+});

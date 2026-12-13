@@ -39,7 +39,6 @@ import '../../../shared/utils/image_clipboard.dart';
 import 'playback_controls.dart';
 
 final _log = AppLogger.forModule('MediaPreview');
-const _seekStep = Duration(seconds: 5);
 
 /// 详情面板的固定宽度。
 const _detailWidth = 340.0;
@@ -66,6 +65,9 @@ class MediaPreviewDialog extends HookConsumerWidget {
     this.clipboard,
     this.detail,
     this.footer,
+    this.onPrevious,
+    this.onNext,
+    this.showNavigation = false,
   }) : path = asset.path!,
        type = asset.type,
        name = asset.name,
@@ -82,6 +84,9 @@ class MediaPreviewDialog extends HookConsumerWidget {
     this.clipboard,
     this.detail,
     this.footer,
+    this.onPrevious,
+    this.onNext,
+    this.showNavigation = false,
   });
   final String path;
   final String type;
@@ -99,6 +104,13 @@ class MediaPreviewDialog extends HookConsumerWidget {
 
   /// 媒体与详情下方的整行区域（制作片段用来提交问题、看问题记录）。
   final Widget? footer;
+
+  /// 同列表里的上一个/下一个媒体；为 null 时对应按钮禁用。
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  /// 即使没有前后条目也显示切换按钮（置灰），让列表预览的位置感一致。
+  final bool showNavigation;
 
   /// 必选路径解析器，避免隐式耦合全局素材库，便于画廊沙箱与测试隔离。
   final MediaPathResolver pathResolver;
@@ -308,33 +320,17 @@ class MediaPreviewDialog extends HookConsumerWidget {
               );
             }
 
-            Future<void> controlVideo([Duration? offset]) async {
+            Future<void> togglePlayback() async {
               if (!ready.value ||
                   failed.value ||
                   playback.active.value != owner) {
                 return;
               }
-              final player = playback.player;
-              final value = player.value;
-              if (value.hasError) {
+              if (playback.player.value.hasError) {
                 return;
               }
               try {
-                if (offset == null) {
-                  await playback.playOrPause();
-                } else if (value.duration > Duration.zero) {
-                  final position = value.isCompleted
-                      ? value.duration
-                      : value.position;
-                  final target = position + offset;
-                  await player.seekTo(
-                    target.isNegative
-                        ? Duration.zero
-                        : target > value.duration
-                        ? value.duration
-                        : target,
-                  );
-                }
+                await playback.playOrPause();
               } catch (error, stackTrace) {
                 _log.error(
                   'video shortcut failed',
@@ -400,13 +396,31 @@ class MediaPreviewDialog extends HookConsumerWidget {
                 ),
                 if (ready.value && !failed.value) ...[
                   const SizedBox(height: RevericSpacing.sm),
-                  PlaybackControls(player: playback.player),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: PlaybackControls(player: playback.player),
+                      ),
+                      if (showNavigation ||
+                          onPrevious != null ||
+                          onNext != null) ...[
+                        const SizedBox(width: RevericSpacing.xs),
+                        RevericIconButton(
+                          icon: RevericIcons.skip_back,
+                          tooltip: context.t(LocaleKeys.mediaPrevious),
+                          onPressed: onPrevious,
+                        ),
+                        RevericIconButton(
+                          icon: RevericIcons.skip_forward,
+                          tooltip: context.t(LocaleKeys.mediaNext),
+                          onPressed: onNext,
+                        ),
+                      ],
+                    ],
+                  ),
                   if (isVideo)
                     Text(
-                      context.t(
-                        LocaleKeys.mediaVideoShortcuts,
-                        namedArgs: {'seconds': '${_seekStep.inSeconds}'},
-                      ),
+                      context.t(LocaleKeys.mediaVideoShortcuts),
                       style: typo.uiTiny.copyWith(color: colors.textMuted),
                       textAlign: TextAlign.center,
                     ),
@@ -481,11 +495,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
                 const SingleActivator(
                   LogicalKeyboardKey.space,
                   includeRepeats: false,
-                ): controlVideo,
-                const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-                    unawaited(controlVideo(-_seekStep)),
-                const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-                    unawaited(controlVideo(_seekStep)),
+                ): togglePlayback,
               },
               child: Focus(autofocus: true, child: content),
             );
