@@ -1,8 +1,10 @@
-// 职责: 登记 FreeVideo 语音（本机 CosyVoice3 / IndexTTS）的型号、能力与预设音色。
+// 职责: 登记 FreeVideo 语音（本机 CosyVoice3 / IndexTTS）与配乐（ACE-Step 1.5）
+//       的型号、能力与预设。
 // 关联文件:
 //   lib/shared/models/audio/catalog.dart
 //   lib/shared/models/audio/channels.dart
 //   lib/shared/models/audio/config.dart
+//   lib/shared/services/ai/audio/freevideo_music.dart
 import 'config.dart';
 
 /// 三个哨兵型号：自动分流，以及固定某个引擎。
@@ -85,3 +87,45 @@ String? freeVideoSpeechBackend(String modelId) => switch (modelId) {
   freeVideoSpeechIndexModel => 'index-tts-2.5',
   _ => null,
 };
+
+/// FreeVideo 本机配乐：引擎内置 ACE-Step 1.5（MIT），只出纯器乐。
+///
+/// 与语音共用 freevideo 渠道，靠型号分流到 [FreeVideoMusicClient]：语音走
+/// Agent 的 `speech` 任务，配乐走剪辑页的 `/freevideo/editor/music` 任务。
+const freeVideoMusicModel = 'freevideo-music';
+
+/// 引擎侧写死的风格预设与情绪预设（freevideo_engine/editor_music.py 的
+/// `STYLES` / `MOODS`）。只有提示词为空时引擎才会用到它们，因此这里只做
+/// 枚举校验与文案映射，不在界面暴露成必填项。
+const freeVideoMusicStyles = [
+  'cinematic',
+  'pop',
+  'electronic',
+  'piano',
+  'folk',
+  'ambient',
+];
+const freeVideoMusicMoods = ['calm', 'upbeat', 'tense', 'warm', 'sad'];
+
+/// 引擎的时长边界：`MIN_SECONDS=10`、`MAX_SECONDS=600`，帧率固定 24。
+/// 请求短于 10 秒时引擎仍按 10 秒生成，因此这里把下限抬到 240 帧，
+/// 由业务侧按片段长度裁切，避免“要 5 秒得 10 秒”的静默差异。
+const freeVideoMusicFps = 24;
+const freeVideoMusicMinFrames = 240;
+const freeVideoMusicMaxFrames = 14400;
+
+/// 配乐能力：无音色、无参考素材、纯器乐；提示词上限与引擎的 `MAX_TEXT=512` 一致。
+const freeVideoMusicCapabilities = <String, AudioModelCapabilities>{
+  freeVideoMusicModel: AudioModelCapabilities(
+    maxPromptCharacters: 512,
+    maxOutputDurationMs: ConfigValue(600000),
+  ),
+};
+
+/// 配乐时长跟随片段：优先用片段的时长设置，读不到时退回引擎下限（10 秒），
+/// 避免「没设时长就点不动」的死角。
+double freeVideoMusicSeconds(int? durationMs) {
+  final seconds = (durationMs ?? 0) / 1000;
+  return seconds > 0 ? seconds : freeVideoMusicMinFrames / freeVideoMusicFps;
+}
+

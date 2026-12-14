@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import '../../database/novel_content_database.dart';
 import '../../models/ai_provider.dart';
 import '../../models/audio/request.dart';
+import '../../models/audio/freevideo.dart';
 import '../../models/audio/settings.dart';
 import '../../models/generation/task.dart';
 import '../../models/storyboard/prompt.dart';
@@ -172,6 +173,14 @@ class ProductionAudioGenerateOrchestrator {
       node.style,
       clip.providerId,
       clip.modelId,
+    ).merge(
+      // 配乐跟着片段走：时长取片段自己的时长，节点上存的旧值不参与，
+      // 否则同一节点换模型后会用上一家的秒数。
+      modelId == freeVideoMusicModel
+          ? AudioRequestDefaults(
+              seconds: ConfigValue(freeVideoMusicSeconds(clip.durationMs)),
+            )
+          : const AudioRequestDefaults(),
     );
     final request = resolveAudioRequest(
       provider.type,

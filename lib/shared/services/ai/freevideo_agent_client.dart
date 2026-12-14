@@ -102,6 +102,87 @@ class FreeVideoAgentClient {
     ];
   }
 
+  /// 配乐模型发现：只有引擎能跑（CUDA/ROCm）且配乐包已下载时才给型号。
+  ///
+  /// 未下载时留空，由设置页引导下载模型包；Mac（MPS）上引擎自报
+  /// `available=false`，这里同样不给型号，避免选项点下去才失败。
+  Future<List<String>> discoverMusicModels() async {
+    final status = await musicStatus();
+    return status.available && status.ready ? const [freeVideoMusicModel] : const [];
+  }
+
+  /// 配乐能力探测：`GET /freevideo/editor/music`（无 id 时给全局状态）。
+  ///
+  /// 剪辑页路由不在 Agent 前缀下，也不接受 Agent 令牌，因此这里不带鉴权头，
+  /// 与图片状态页 `_imageModelRows` 的处理一致。
+  Future<FreeVideoMusicStatus> musicStatus() async {
+    final Map<String, dynamic> json;
+    try {
+      json = await _json(
+        http.Request('GET', _origin.replace(path: _musicPath)),
+        authenticated: false,
+      );
+    } on FreeVideoAgentException {
+      // 旧版引擎没有这条路由：按「不支持配乐」处理，不冒充可用。
+      return const FreeVideoMusicStatus(available: false, ready: false);
+    }
+    return FreeVideoMusicStatus(
+      available: json['available'] == true,
+      ready: json['ready'] == true,
+      pace: (json['pace'] as num?)?.toDouble(),
+    );
+  }
+
+  /// 提交一段配乐，返回引擎的任务 id（形如 `m-<32 位十六进制>`）。
+  Future<String> submitMusic(Map<String, dynamic> body) async {
+    final json = await _json(
+      http.Request('POST', _origin.replace(path: _musicPath))
+        ..headers['Content-Type'] = 'application/json'
+        ..body = jsonEncode(body),
+      authenticated: false,
+    );
+    return _musicJobId(json);
+  }
+
+  /// 查询一次配乐任务。
+  Future<Map<String, dynamic>> musicJob(String id) async {
+    final json = await _json(
+      http.Request(
+        'GET',
+        _origin.replace(path: _musicPath, queryParameters: {'id': id}),
+      ),
+      authenticated: false,
+    );
+    final job = json['job'];
+    if (job is! Map<String, dynamic> || job['id'] != id) {
+      throw const FormatException('Missing FreeVideo music job');
+    }
+    return job;
+  }
+
+  Future<void> cancelMusic(String id) async {
+    await _json(
+      http.Request('POST', _origin.replace(path: '$_musicPath/cancel'))
+        ..headers['Content-Type'] = 'application/json'
+        ..body = jsonEncode({'id': id}),
+      authenticated: false,
+    );
+  }
+
+  /// 配乐任务 id 的前缀由引擎固定（`'m-' + secrets.token_hex(16)`），
+  /// 恢复任务时据此区分语音与配乐两条轮询通道。
+  static const musicJobPrefix = 'm-';
+  static const _musicPath = '/freevideo/editor/music';
+
+  static String _musicJobId(Map<String, dynamic> json) {
+    final job = json['job'];
+    final id = job is Map ? job['id'] : null;
+    if (id is! String || !id.startsWith(musicJobPrefix)) {
+      throw const FormatException('Missing FreeVideo music job ID');
+    }
+    return id;
+  }
+
   Future<List<String>> discoverModels({required bool video}) async {
     final capabilities = await get('');
     final kinds = capabilities['kinds'];
@@ -439,4 +520,18 @@ class FreeVideoImageModelDiscovery {
   /// 本机已就绪、但 Agent 契约不允许指定的模型展示名。
   /// 这些模型只能在 FreeVideo 页面生成，配置页据此说明原因。
   final List<String> blocked;
+}
+
+/// 配乐引擎状态：能否跑（CUDA/ROCm）、配乐模型包是否已下载、以及
+/// 「每秒音乐要几秒算力」的实测节奏（首个任务完成前为 null）。
+class FreeVideoMusicStatus {
+  const FreeVideoMusicStatus({
+    required this.available,
+    required this.ready,
+    this.pace,
+  });
+
+  final bool available;
+  final bool ready;
+  final double? pace;
 }

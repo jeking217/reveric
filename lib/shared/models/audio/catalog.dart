@@ -41,6 +41,14 @@ final audioModelsCatalog = <String, AudioModelCatalogEntry>{
         responseFormat: ConfigValue('wav'),
       ),
     ),
+  // FreeVideo 本机配乐：引擎出 mp4 容器，接入侧抽轨成 48 kHz 单声道 wav。
+  for (final entry in freeVideoMusicCapabilities.entries)
+    entry.key: AudioModelCatalogEntry(
+      capabilities: entry.value,
+      requestDefaults: const AudioRequestDefaults(
+        responseFormat: ConfigValue('wav'),
+      ),
+    ),
   for (final entry in mimoSpeechModels.entries)
     entry.key: AudioModelCatalogEntry(
       capabilities: entry.value,

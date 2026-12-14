@@ -1058,7 +1058,11 @@ Future<List<String>> fetchProviderModels(
       return switch (kind) {
         AiModelKind.image => await agent.discoverModels(video: false),
         AiModelKind.video => await agent.discoverModels(video: true),
-        AiModelKind.audio => await agent.discoverSpeechModels(),
+        // 语音与配乐是同一渠道下的两类型号，各自按引擎就绪状态出现。
+        AiModelKind.audio => [
+          ...await agent.discoverSpeechModels(),
+          ...await agent.discoverMusicModels(),
+        ],
         _ => [],
       };
     } finally {

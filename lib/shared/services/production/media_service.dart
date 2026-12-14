@@ -183,6 +183,33 @@ class MediaService {
     ], token);
   }
 
+  /// 把音轨抽成 48 kHz 单声道 16 位 WAV。
+  ///
+  /// 资产链路只接受 wav/mp3 且要求「无视频轨」，而外部引擎常把配乐装在 mp4 容器里
+  /// 返回，且语音类资产后续要做波形与转写，统一成 PCM 最省事。
+  Future<EncodedMedia> extractWave(
+    String input, {
+    MediaCancellation? cancellation,
+  }) async {
+    final token = cancellation ?? MediaCancellation();
+    if (!(await probe(input, cancellation: token)).hasAudio) {
+      throw const MediaException(MediaFailure.no_audio);
+    }
+    return _transform(input, '.wav', [
+      '-i',
+      input,
+      '-map',
+      '0:a:0',
+      '-vn',
+      '-ac',
+      '1',
+      '-ar',
+      '48000',
+      '-c:a',
+      'pcm_s16le',
+    ], token);
+  }
+
   /// 生成转写所需的临时音频，统一声道和采样率。
   Future<EncodedMedia> prepareTranscriptionAudio(
     String input, {

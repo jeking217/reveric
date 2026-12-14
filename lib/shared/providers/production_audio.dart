@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../models/ai_provider.dart';
 import '../models/audio/channels.dart';
+import '../models/audio/freevideo.dart';
 import '../models/audio/speech.dart';
 import '../services/ai/audio/client.dart';
 import '../services/ai/audio/download.dart';
@@ -22,7 +23,9 @@ import '../services/ai/audio/openrouter.dart';
 import '../services/ai/new_api.dart';
 import '../services/ai/audio/qwen.dart';
 import '../services/ai/audio/atlascloud.dart';
+import '../services/ai/audio/freevideo_music.dart';
 import '../services/ai/audio/freevideo_speech.dart';
+import '../services/ai/freevideo_agent_client.dart';
 import '../models/audio/exception.dart';
 import '../services/production/audio_service.dart';
 import '../services/production/audio_generate_orchestrator.dart';
@@ -89,6 +92,13 @@ final productionAudioInvokeProvider = Provider<ProductionAudioInvoke>(
           httpClient,
           apiKey,
         ),
+        AudioProtocol.freevideo_speech
+            when request.modelId == freeVideoMusicModel =>
+          FreeVideoMusicClient(
+            provider: provider,
+            client: httpClient,
+            apiKey: apiKey,
+          ),
         AudioProtocol.freevideo_speech => FreeVideoSpeechClient(
           provider: provider,
           client: httpClient,
@@ -122,11 +132,20 @@ final productionAudioQueryProvider = Provider<ProductionAudioQuery>(
           apiKey,
           endpoint: Uri.parse(provider.effectiveBaseUrl),
         ).query(predictionId, abortTrigger: abortTrigger),
-        'freevideo' => FreeVideoSpeechClient(
-          provider: provider,
-          client: transport,
-          apiKey: apiKey,
-        ).query(predictionId),
+        'freevideo' =>
+          // 配乐与语音是两条独立的轮询通道：配乐 id 由引擎固定为 `m-` 前缀，
+          // 恢复任务时只能靠 id 区分（Agent 任务 id 是 `j` 前缀）。
+          predictionId.startsWith(FreeVideoAgentClient.musicJobPrefix)
+              ? FreeVideoMusicClient(
+                  provider: provider,
+                  client: transport,
+                  apiKey: apiKey,
+                ).query(predictionId)
+              : FreeVideoSpeechClient(
+                  provider: provider,
+                  client: transport,
+                  apiKey: apiKey,
+                ).query(predictionId),
         _ => throw const AudioException('invalid_config'),
       };
     } finally {
@@ -143,7 +162,14 @@ final audioTaskServiceProvider = Provider<AudioTaskService>((ref) {
     invoke: ref.watch(productionAudioInvokeProvider),
     query: ref.watch(productionAudioQueryProvider),
     download: (provider, url) =>
-        downloadAudioProviderOutput(url, provider: provider),
+        // 配乐产物是 mp4 容器：取回后还要本机抽轨，不能走只认 https 的通用下载。
+        url.path == '/freevideo/agent/v1/editor/sources/content'
+            ? downloadFreeVideoMusic(
+                url,
+                provider: provider,
+                media: ref.read(mediaServiceProvider),
+              )
+            : downloadAudioProviderOutput(url, provider: provider),
     beforeCreate: results.beforeCreate,
     beforeSubmit: results.beforeSubmit,
     recoverSources: results.recover,

@@ -78,6 +78,10 @@ final audioChannelModels = <AudioProtocol, Map<String, AudioChannelModel>>{
   AudioProtocol.freevideo_speech: {
     for (final id in freeVideoSpeechModels)
       id: AudioChannelModel(catalogId: id),
+    // 配乐与语音共用同一个协议：型号决定走 speech 任务还是 editor/music 任务，
+    // 引擎是同一套本机服务，没必要为型号再拆一个协议。
+    for (final id in freeVideoMusicCapabilities.keys)
+      id: AudioChannelModel(catalogId: id),
   },
   AudioProtocol.mimo_tts: {
     for (final id in mimoSpeechModels.keys)
