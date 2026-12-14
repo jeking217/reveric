@@ -529,4 +529,28 @@ class GenerationTaskDao extends DatabaseAccessor<AppDatabase>
       rethrow;
     }
   }
+
+  /// 删除一条历史生成结果：只把任务行标成已删除，资产由调用方按需一起软删。
+  ///
+  /// 历史版本列表按未删除的任务列出；保留记录而不物理删除，误删可回滚。
+  Future<void> softDelete(String id) async {
+    try {
+      await (update(generationTasks)..where(
+            (t) => t.id.equals(id) & t.deletedAt.equals(notDeletedSentinel),
+          ))
+          .write(
+            GenerationTasksCompanion(
+              deletedAt: Value(DateTime.now()),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+    } catch (error, stack) {
+      _log.error(
+        '[DB] generation_tasks UPDATE soft-delete id=$id',
+        error: error,
+        stackTrace: stack,
+      );
+      rethrow;
+    }
+  }
 }

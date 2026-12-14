@@ -31,8 +31,9 @@ import 'clip_issue_dialog.dart';
 import 'clip_issue_status.dart';
 import 'support.dart' show productionRun;
 
-/// 预览底部：左侧提交问题，右侧列出该片段的全部问题记录。
+/// 预览底部：左侧提交问题，右侧列出该片段的全部问题记录，两栏等宽。
 ///
+/// 历史版本栏由预览窗口并排放在这个面板右边，三者各占一份宽度。
 /// 面板高度由预览窗口给定，问题记录列表在框内滚动。
 class ProductionClipIssuePanel extends HookConsumerWidget {
   const ProductionClipIssuePanel({
@@ -171,8 +172,8 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // 反馈与记录等宽：两侧都靠内容撑，一宽一窄会显得记录表被挤在角落。
         Expanded(
-          flex: 2,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -270,7 +271,6 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
         ),
         const SizedBox(width: RevericSpacing.lg),
         Expanded(
-          flex: 3,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

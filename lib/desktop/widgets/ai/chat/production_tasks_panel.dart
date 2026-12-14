@@ -606,6 +606,8 @@ class _TaskRow extends HookWidget {
               ? colors.surfaceContainerHigh
               : null,
           child: Row(
+            // 状态徽标跟着标题行走：与两行文本居中的话会落到提交时间那一行。
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
                 width: 40,

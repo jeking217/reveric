@@ -1,0 +1,285 @@
+// 职责: 预览窗口的「历史版本」栏 — 列出这一镜每次生成保留下来的结果，可切换采用或删除。
+// 关联文件:
+//   lib/desktop/features/production/clip_preview.dart
+//   lib/desktop/features/production/clip_issue_panel.dart
+//   lib/shared/database/daos/generation_task_dao.dart
+//   lib/shared/services/production/canvas_service.dart
+// 遵循的 Rules:
+//   .agents/rules/hooks.md
+//   .agents/rules/design-system.md
+//   .agents/rules/i18n.md
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../shared/components/dialog_feedback.dart';
+import '../../../shared/components/reveric_badge.dart';
+import '../../../shared/components/reveric_button.dart';
+import '../../../shared/components/reveric_icon_button.dart';
+import '../../../shared/database/app_database.dart'
+    show GenerationTask, GenerationTaskStatus;
+import '../../../shared/database/novel_content_database.dart';
+import '../../../shared/localization/app_localization.dart';
+import '../../../shared/localization/locale_keys.dart';
+import '../../../shared/services/production/canvas_service.dart';
+import '../../../shared/theme/theme.dart';
+import 'node_card.dart' show ProductionAssetThumb;
+import 'support.dart' show productionRun;
+
+/// 一镜的历史版本：每次重新生成的结果都留在这里，采用哪一条由用户决定。
+///
+/// 列表只认「已完成且已保存结果」的任务；切走或删掉一条都不会影响其他版本。
+class ProductionClipVersionPanel extends HookConsumerWidget {
+  const ProductionClipVersionPanel({
+    super.key,
+    required this.service,
+    required this.node,
+    required this.clip,
+  });
+  final ProductionCanvasService service;
+  final CanvasNode node;
+  final ProductionClipRow clip;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    final dao = service.library.database.generationTaskDao;
+    final tasks = useStream(
+      useMemoized(
+        () => dao.watchSource(
+          novelId: service.novelId,
+          sourceType: 'production_clip',
+          sourceId: clip.id,
+        ),
+        [dao, service.novelId, clip.id],
+      ),
+    );
+    // 采用状态以库里的片段行为准：这一栏自己点了「采用」要立刻换「当前」标记。
+    final live = useStream(
+      useMemoized(
+        () => (service.db.select(
+          service.db.productionClips,
+        )..where((table) => table.id.equals(clip.id))).watchSingleOrNull(),
+        [service, clip.id],
+      ),
+    );
+    final adopted = live.data?.adoptedAssetId ?? clip.adoptedAssetId;
+    final versions = [
+      for (final task in tasks.data ?? const <GenerationTask>[])
+        if (task.status == GenerationTaskStatus.completed &&
+            task.resultAssetId != null)
+          task,
+    ];
+
+    Future<void> adopt(GenerationTask task) => productionRun(context, () async {
+      await service.adoptGenerated(node.id, task.id);
+    });
+
+    Future<void> remove(GenerationTask task) async {
+      final assetId = task.resultAssetId;
+      if (assetId == null) {
+        return;
+      }
+      if (assetId == adopted) {
+        // 删掉正在用的版本会让片段指向空素材，先切到别的版本再删。
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: DialogToast(
+              variant: DialogToastVariant.warning,
+              child: Text(
+                context.t(LocaleKeys.productionVersionsDeleteCurrent),
+              ),
+            ),
+          ),
+        );
+        return;
+      }
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(context.t(LocaleKeys.productionVersionsDeleteTitle)),
+          content: Text(context.t(LocaleKeys.productionVersionsDeleteDetail)),
+          actions: [
+            RevericButton.text(
+              label: context.t(LocaleKeys.commonCancel),
+              onPressed: () => Navigator.pop(dialogContext, false),
+            ),
+            RevericButton.primary(
+              label: context.t(LocaleKeys.commonDelete),
+              onPressed: () => Navigator.pop(dialogContext, true),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) {
+        return;
+      }
+      await productionRun(context, () async {
+        // 只从这一栏里撤掉：资产可能已被角色图集引用，文件留在素材库按需清理。
+        await dao.softDelete(task.id);
+      });
+      if (!context.mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: DialogToast(
+            variant: DialogToastVariant.success,
+            child: Text(context.t(LocaleKeys.productionVersionsDeleted)),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            RevericIcon(
+              RevericIcons.history_rounded,
+              size: 14,
+              color: colors.textSecondary,
+            ),
+            const SizedBox(width: RevericSpacing.xs),
+            Text(
+              context.t(LocaleKeys.productionVersionsTitle),
+              style: typo.uiSemibold,
+            ),
+            if (versions.isNotEmpty) ...[
+              const SizedBox(width: RevericSpacing.xs),
+              Text(
+                '${versions.length}',
+                style: typo.uiTiny.copyWith(color: colors.textMuted),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: RevericSpacing.xs),
+        Expanded(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(RevericRadius.medium),
+              border: Border.all(color: colors.borderSubtle),
+            ),
+            child: versions.isEmpty
+                ? Center(
+                    child: Text(
+                      context.t(LocaleKeys.productionVersionsEmpty),
+                      style: typo.uiTiny.copyWith(color: colors.textMuted),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: RevericSpacing.xxs,
+                    ),
+                    itemCount: versions.length,
+                    separatorBuilder: (_, _) =>
+                        Divider(color: colors.borderSubtle, height: 1),
+                    itemBuilder: (context, index) {
+                      final task = versions[index];
+                      final assetId = task.resultAssetId!;
+                      final current = assetId == adopted;
+                      return _VersionRow(
+                        key: ValueKey(task.id),
+                        service: service,
+                        task: task,
+                        current: current,
+                        onAdopt: current ? null : () => adopt(task),
+                        onDelete: () => remove(task),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 一行历史版本：缩略图 + 时间 + 当前标记 + 采用/删除。
+class _VersionRow extends StatelessWidget {
+  const _VersionRow({
+    super.key,
+    required this.service,
+    required this.task,
+    required this.current,
+    required this.onAdopt,
+    required this.onDelete,
+  });
+  final ProductionCanvasService service;
+  final GenerationTask task;
+  final bool current;
+  final VoidCallback? onAdopt;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: RevericSpacing.xs,
+        vertical: RevericSpacing.xxs,
+      ),
+      // 行高与图标按钮一致：「当前」徽标和「采用」按钮两种行才一样高。
+      child: SizedBox(
+        height: 32,
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: 28,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(RevericRadius.small),
+                child: ColoredBox(
+                  color: colors.surfaceDim,
+                  child: ProductionAssetThumb(
+                    service: service,
+                    assetId: task.resultAssetId!,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: RevericSpacing.xs),
+            Expanded(
+              child: Text(
+                _stamp(task.completedAt ?? task.createdAt),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: typo.uiTiny.copyWith(color: colors.textSubtle),
+              ),
+            ),
+            if (current)
+              RevericBadge(
+                label: context.t(LocaleKeys.productionVersionsCurrent),
+                color: colors.accent,
+              )
+            else
+              RevericButton.text(
+                label: context.t(LocaleKeys.productionVersionsAdopt),
+                size: RevericButtonSize.compact,
+                onPressed: onAdopt,
+              ),
+            RevericIconButton(
+              icon: RevericIcons.delete_outline,
+              tooltip: context.t(LocaleKeys.productionVersionsDeleteHint),
+              onPressed: onDelete,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 版本时间：当天只写时分，跨天带上月日，列表里不需要年份。
+String _stamp(DateTime time) {
+  String two(int value) => value.toString().padLeft(2, '0');
+  final now = DateTime.now();
+  final clock = '${two(time.hour)}:${two(time.minute)}';
+  final sameDay =
+      time.year == now.year && time.month == now.month && time.day == now.day;
+  return sameDay ? clock : '${two(time.month)}-${two(time.day)} $clock';
+}

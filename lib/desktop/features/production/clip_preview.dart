@@ -1,8 +1,9 @@
-// 职责: 打开制作片段的预览窗口 — 媒体播放，右侧带提示词编辑与台词清单，底部问题反馈，支持前后切换。
+// 职责: 打开制作片段的预览窗口 — 媒体播放，右侧带提示词编辑与台词清单，底部问题反馈与历史版本，支持前后切换。
 // 关联文件:
 //   lib/desktop/features/production/grid/card.dart
 //   lib/desktop/features/production/clip_preview_panel.dart
 //   lib/desktop/features/production/clip_issue_panel.dart
+//   lib/desktop/features/production/clip_version_panel.dart
 //   lib/desktop/features/asset/media_preview.dart
 //   lib/shared/services/production/canvas_service.dart
 // 遵循的 Rules:
@@ -18,6 +19,7 @@ import '../../../shared/services/production/canvas_service.dart';
 import '../asset/media_preview.dart';
 import 'clip_issue_panel.dart';
 import 'clip_preview_panel.dart';
+import 'clip_version_panel.dart';
 
 /// 预览可以在同一列表里前后切换的一条片段。
 typedef ProductionPreviewTarget = ({
@@ -198,10 +200,28 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
                   clip: clip,
                 )
               : null,
-          footer: ProductionClipIssuePanel(
-            service: widget.service,
-            node: target.node,
-            clip: clip,
+          footer: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 反馈与记录等宽各占一半；历史版本按右侧台词面板的宽度收一栏，
+              // 位置正好在台词清单下面。
+              Expanded(
+                flex: 3,
+                child: ProductionClipIssuePanel(
+                  service: widget.service,
+                  node: target.node,
+                  clip: clip,
+                ),
+              ),
+              const SizedBox(width: RevericSpacing.lg),
+              Expanded(
+                child: ProductionClipVersionPanel(
+                  service: widget.service,
+                  node: target.node,
+                  clip: clip,
+                ),
+              ),
+            ],
           ),
           showNavigation: true,
           onPrevious: _index > 0 ? () => _step(-1) : null,
