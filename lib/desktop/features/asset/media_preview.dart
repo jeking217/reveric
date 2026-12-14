@@ -269,6 +269,9 @@ class MediaPreviewDialog extends HookConsumerWidget {
           );
     // 占位也按画面尺寸铺开：它代表的是这一镜的画面，不该缩成音频那么矮。
     final wideStage = isImage || isVideo || empty;
+    // 前后切换：有回调才有用，showNavigation 时即使到头也要把按钮留住（置灰）。
+    final hasNavigation =
+        showNavigation || onPrevious != null || onNext != null;
     // 右侧挂详情面板（制作片段的各个分类）时窗口尺寸固定成 16:9 分镜视频
     // 那一套：先按参考比例算一次舞台，素材只在舞台里按自身比例等比缩放，
     // 竖图不会把窗口挤窄，横图也不会把窗口撑宽。
@@ -285,15 +288,20 @@ class MediaPreviewDialog extends HookConsumerWidget {
     var stageWidth = math.max(mediaWidth, RevericSizes.dialogWidth);
     if (fixedStage) {
       stageWidth = referenceWidth;
+      // 视频下面还有一行播放控制条，画面让出这块；其他类型没有控制条，
+      // 这块高度直接给画面，左侧预览区才和右侧面板一样高。
+      final pictureExtent = isVideo
+          ? referenceHeight
+          : referenceHeight + _controlsGutter;
       if (wideStage) {
         // 先按高度铺满，超宽素材再按宽度收敛，始终等比。
-        mediaWidth = math.min(stageWidth, referenceHeight * aspect);
+        mediaWidth = math.min(stageWidth, pictureExtent * aspect);
         mediaHeight = mediaWidth / aspect;
       } else {
         // 音频没有画面比例：固定高度的条带居中，窗口尺寸仍与大画面一致。
         mediaWidth = math.min(stageWidth, RevericSizes.dialogWidth);
         mediaHeight = math.min(
-          referenceHeight,
+          pictureExtent,
           RevericSizes.mediaPreviewAudioHeight,
         );
       }
@@ -302,11 +310,18 @@ class MediaPreviewDialog extends HookConsumerWidget {
       mediaHeight = maxWidth / aspect;
       stageWidth = math.max(mediaWidth, RevericSizes.dialogWidth);
     }
-    // 舞台高度：固定窗口时不随素材比例变化，素材在里面居中留白。
-    final stageHeight = fixedStage ? referenceHeight : mediaHeight;
-    // 前后切换：有回调才有用，showNavigation 时即使到头也要把按钮留住（置灰）。
-    final hasNavigation =
-        showNavigation || onPrevious != null || onNext != null;
+    // 视频与音频下方有播放控制条；还没生成结果的片段有前后切换条。
+    // 这几类在舞台外单独占一行，其余类型（图片）把这一行让给画面，
+    // 切换按钮改浮在舞台角上——左侧整列高度对所有类型一致。
+    final inlineControls =
+        fixedStage &&
+        (isVideo || (!empty && type == 'audio') || (empty && hasNavigation));
+    final stageHeight = fixedStage
+        ? (inlineControls ? referenceHeight : referenceHeight + _controlsGutter)
+        : mediaHeight;
+    // 左侧整列（舞台 + 控制条那一行）的总高，右侧面板按它对齐。
+    final mediaColumnExtent =
+        stageHeight + (inlineControls ? _controlsGutter : 0);
     // 舞台底色：默认用分镜视频预览那一套深色；素材取到主色后只染 38%，
     // 衬得住画面又不会把画面本身的颜色压掉。
     final tint = stageTint.data;
@@ -471,40 +486,65 @@ class MediaPreviewDialog extends HookConsumerWidget {
                         borderRadius: BorderRadius.circular(RevericRadius.x2l),
                         border: Border.all(color: colors.border),
                       ),
-                      child: Center(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(
-                            RevericRadius.large,
+                      // 没有播放控制条的预览（图片）把前后切换浮在舞台角上，
+                      // 不额外占高度，舞台才能撑满和右侧面板对齐。
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Center(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                RevericRadius.large,
+                              ),
+                              child: SizedBox(
+                                width: mediaWidth,
+                                height: mediaHeight,
+                                child: media,
+                              ),
+                            ),
                           ),
-                          child: SizedBox(
-                            width: mediaWidth,
-                            height: mediaHeight,
-                            child: media,
-                          ),
-                        ),
+                          if (!inlineControls &&
+                              !empty &&
+                              !ready.value &&
+                              hasNavigation)
+                            Positioned(
+                              right: RevericSpacing.sm,
+                              bottom: RevericSpacing.sm,
+                              child: _StageNavigation(
+                                onPrevious: onPrevious,
+                                onNext: onNext,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-                if (empty && hasNavigation) ...[
-                  // 还没生成结果时没有播放器，但同列表的前后切换照样给出来。
-                  const SizedBox(height: RevericSpacing.sm),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      RevericIconButton(
-                        icon: RevericIcons.skip_back,
-                        tooltip: context.t(LocaleKeys.mediaPrevious),
-                        onPressed: onPrevious,
-                      ),
-                      RevericIconButton(
-                        icon: RevericIcons.skip_forward,
-                        tooltip: context.t(LocaleKeys.mediaNext),
-                        onPressed: onNext,
-                      ),
-                    ],
+                if (empty && hasNavigation)
+                  // 还没生成结果时没有播放器，但同列表的前后切换照样给出来；
+                  // 占住控制条那一行的高度，左侧整列与右侧面板等高。
+                  SizedBox(
+                    height: _controlsGutter,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        RevericIconButton(
+                          icon: RevericIcons.skip_back,
+                          tooltip: context.t(LocaleKeys.mediaPrevious),
+                          onPressed: onPrevious,
+                        ),
+                        RevericIconButton(
+                          icon: RevericIcons.skip_forward,
+                          tooltip: context.t(LocaleKeys.mediaNext),
+                          onPressed: onNext,
+                        ),
+                      ],
+                    ),
                   ),
-                ],
+                // 播放器与缩略图还没就绪：先把控制条那一行空出来，避免加载完
+                // 左侧整列比右侧面板矮一截、窗口高度也跟着跳。
+                if (!empty && !ready.value && inlineControls)
+                  const SizedBox(height: _controlsGutter),
                 if (!empty && ready.value && !failed.value) ...[
                   const SizedBox(height: RevericSpacing.sm),
                   Row(
@@ -564,7 +604,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
                           width: mediaPreviewDetailWidth,
                           height: footer == null
                               ? math.max(
-                                  stageHeight + _controlsGutter,
+                                  mediaColumnExtent,
                                   math.min(
                                     _detailMinHeight,
                                     screen.height * 0.55,
@@ -572,7 +612,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
                                 )
                               : math.min(
                                   math.max(
-                                    stageHeight + _controlsGutter,
+                                    mediaColumnExtent,
                                     math.min(
                                       _detailMinHeight,
                                       screen.height * 0.55,
@@ -610,6 +650,40 @@ class MediaPreviewDialog extends HookConsumerWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// 没有播放控制条的预览（图片）把前后切换浮在舞台右下角，不额外占列高。
+class _StageNavigation extends StatelessWidget {
+  const _StageNavigation({this.onPrevious, this.onNext});
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(RevericRadius.pill),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RevericIconButton(
+            icon: RevericIcons.skip_back,
+            tooltip: context.t(LocaleKeys.mediaPrevious),
+            onPressed: onPrevious,
+          ),
+          RevericIconButton(
+            icon: RevericIcons.skip_forward,
+            tooltip: context.t(LocaleKeys.mediaNext),
+            onPressed: onNext,
+          ),
+        ],
       ),
     );
   }
