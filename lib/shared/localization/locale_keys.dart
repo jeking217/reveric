@@ -4371,6 +4371,20 @@ abstract final class LocaleKeys {
       'provider.freevideo_no_video_model';
   static const providerFreeVideoNoSpeechModels =
       'provider.freevideo_no_speech_models';
+  static const providerFreeVideoNoAudioModels =
+      'provider.freevideo_no_audio_models';
+  static const providerFreeVideoMusicPackTitle =
+      'provider.freevideo_music_pack_title';
+  static const providerFreeVideoMusicPackHint =
+      'provider.freevideo_music_pack_hint';
+  static const providerFreeVideoMusicPackDownload =
+      'provider.freevideo_music_pack_download';
+  static const providerFreeVideoMusicPackUnsupported =
+      'provider.freevideo_music_pack_unsupported';
+  static const providerFreeVideoMusicPackDiskFull =
+      'provider.freevideo_music_pack_disk_full';
+  static const providerFreeVideoMusicPackFailed =
+      'provider.freevideo_music_pack_failed';
   static const providerFreeVideoToken = 'provider.freevideo_token';
   static const providerFreeVideoTokenHint = 'provider.freevideo_token_hint';
   static const providerFreeVideoTokenRequired =

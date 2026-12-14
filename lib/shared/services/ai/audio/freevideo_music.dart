@@ -94,6 +94,24 @@ class FreeVideoMusicClient extends AudioClient {
       throw const AudioException('audio_prompt_length');
     }
     final frames = freeVideoMusicFrames(parameters.seconds);
+    // 模型包没下完时引擎仍会接单，排到队里再失败，白白占一轮算力；
+    // 这里先挡一次，把「去设置页下模型包」当成配置问题报出去。
+    final FreeVideoMusicPack pack;
+    try {
+      pack = await agent.musicPack();
+    } on FreeVideoAgentException catch (error) {
+      throw AudioException(
+        error.statusCode == 404 ? 'invalid_config' : 'unavailable',
+        statusCode: error.statusCode,
+        detail: 'freevideo music pack HTTP ${error.statusCode}',
+      );
+    }
+    if (!pack.ready) {
+      throw const AudioException(
+        'invalid_config',
+        detail: 'freevideo music model pack not ready',
+      );
+    }
     final String id;
     try {
       id = await agent.submitMusic({'frames': frames, 'text': text});

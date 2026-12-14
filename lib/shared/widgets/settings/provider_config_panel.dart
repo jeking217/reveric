@@ -50,6 +50,7 @@ import '../../localization/locale_keys.dart';
 import '../../logger/app_logger.dart';
 import 'provider_overview.dart';
 import 'provider_logo.dart';
+import 'provider_music_pack.dart';
 import '../../models/ai_provider.dart';
 import '../../services/ai/new_api.dart';
 import '../../services/ai/freevideo_agent_client.dart';
@@ -1328,6 +1329,12 @@ class _ProviderModelsDialogContentState
   Set<String> _selected = {};
   String _filterQuery = '';
 
+  /// 配乐与语音同属 FreeVideo 的音频型号，但没有令牌就读不到引擎状态。
+  bool get _managesMusicPack =>
+      widget.config.typeEnum == AiProviderType.freevideo &&
+      widget.kind == AiModelKind.audio &&
+      widget.config.effectiveApiKey.trim().isNotEmpty;
+
   @override
   void initState() {
     super.initState();
@@ -1461,6 +1468,21 @@ class _ProviderModelsDialogContentState
   }
 
   Widget _buildContent(RevericColors colors, RevericTypography typo) {
+    final body = _buildBody(colors, typo);
+    if (!_managesMusicPack) {
+      return body;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 配乐模型包不自动下载：卡片只在未就绪时占位，下载由用户手动触发。
+        ProviderMusicPackCard(config: widget.config, onReady: _fetch),
+        Expanded(child: body),
+      ],
+    );
+  }
+
+  Widget _buildBody(RevericColors colors, RevericTypography typo) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -1512,7 +1534,9 @@ class _ProviderModelsDialogContentState
                       : widget.kind == AiModelKind.image
                       ? LocaleKeys.providerFreeVideoNoImageModels
                       : widget.kind == AiModelKind.audio
-                      ? LocaleKeys.providerFreeVideoNoSpeechModels
+                      ? _managesMusicPack
+                            ? LocaleKeys.providerFreeVideoNoAudioModels
+                            : LocaleKeys.providerFreeVideoNoSpeechModels
                       : LocaleKeys.providerFreeVideoNoVideoModel,
                 ),
                 textAlign: TextAlign.center,

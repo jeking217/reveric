@@ -169,10 +169,40 @@ class FreeVideoAgentClient {
     );
   }
 
+  /// 配乐模型包状态。约 20 GB，**不做自动下载**：由用户点「下载模型包」手动触发，
+  /// 下载中再按 1 秒轮询这个接口读进度。
+  Future<FreeVideoMusicPack> musicPack() async {
+    final json = await _json(
+      http.Request('GET', _origin.replace(path: _musicPackPath)),
+      authenticated: false,
+    );
+    return FreeVideoMusicPack.fromJson(json);
+  }
+
+  /// 手动开始下载配乐模型包。
+  ///
+  /// 409 表示这台机器不支持配乐（Apple 芯片），507 表示磁盘不够；
+  /// 两种情况都由调用方翻译成界面文案，不要当成网络故障重试。
+  Future<FreeVideoMusicPack> installMusicPack() => _musicPackAction('install');
+
+  /// 中止下载；已下载的分片保留，再次安装会续传。
+  Future<FreeVideoMusicPack> cancelMusicPack() => _musicPackAction('cancel');
+
+  Future<FreeVideoMusicPack> _musicPackAction(String action) async {
+    final json = await _json(
+      http.Request('POST', _origin.replace(path: _musicPackPath))
+        ..headers['Content-Type'] = 'application/json'
+        ..body = jsonEncode({'action': action}),
+      authenticated: false,
+    );
+    return FreeVideoMusicPack.fromJson(json);
+  }
+
   /// 配乐任务 id 的前缀由引擎固定（`'m-' + secrets.token_hex(16)`），
   /// 恢复任务时据此区分语音与配乐两条轮询通道。
   static const musicJobPrefix = 'm-';
   static const _musicPath = '/freevideo/editor/music';
+  static const _musicPackPath = '/freevideo/editor/music-pack';
 
   static String _musicJobId(Map<String, dynamic> json) {
     final job = json['job'];
@@ -534,4 +564,42 @@ class FreeVideoMusicStatus {
   final bool available;
   final bool ready;
   final double? pace;
+}
+
+/// 配乐模型包的下载状态。
+///
+/// 引擎的字段：`ready` 已就绪、`running` 正在下载、`fraction` 0–1 进度、
+/// `bytes` **剩余**待下载字节数、`disk_ok` 磁盘是否够用、`reason` 失败原因
+/// （`disk_space` / `music_download_failed` / `failed`）。
+class FreeVideoMusicPack {
+  const FreeVideoMusicPack({
+    required this.ready,
+    this.running = false,
+    this.fraction = 0,
+    this.bytes = 0,
+    this.diskOk = true,
+    this.reason,
+  });
+
+  factory FreeVideoMusicPack.fromJson(Map<String, dynamic> json) {
+    final fraction = (json['fraction'] as num?)?.toDouble() ?? 0;
+    final bytes = (json['bytes'] as num?)?.toInt() ?? 0;
+    return FreeVideoMusicPack(
+      ready: json['ready'] == true,
+      running: json['running'] == true,
+      fraction: fraction.isFinite ? fraction.clamp(0.0, 1.0) : 0,
+      bytes: bytes < 0 ? 0 : bytes,
+      diskOk: json['disk_ok'] != false,
+      reason: json['reason'] is String ? json['reason'] as String : null,
+    );
+  }
+
+  final bool ready;
+  final bool running;
+  final double fraction;
+
+  /// 还剩多少字节没下完（引擎给的是 remaining，不是总大小）。
+  final int bytes;
+  final bool diskOk;
+  final String? reason;
 }
