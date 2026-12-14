@@ -11,6 +11,8 @@
 //   .agents/rules/hooks.md
 //   .agents/rules/design-system.md
 //   .agents/rules/i18n.md
+import 'dart:async';
+
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -118,6 +120,14 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
         fallbackLines.value = result.lines;
         fallbackSource.value = result.source;
         computed.value = true;
+        // 规则解析出台词却没有记录：顺手补一份，历史片段不必逐条重存提示词。
+        // 补库失败不影响这次显示，下次打开再补。
+        if (result.lines.isNotEmpty &&
+            result.source == ProductionDialogueService.sourcePrompt) {
+          unawaited(
+            dialogue.backfillFromPrompt(current).catchError((Object _) {}),
+          );
+        }
       });
       return () => cancelled = true;
     }, [dialogue, clip.id, current.prompt, stored.hasData, storedKnown]);

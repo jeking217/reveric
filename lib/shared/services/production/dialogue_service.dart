@@ -90,9 +90,11 @@ class ProductionDialogueService {
           source: sourcePrompt,
         );
       case 'video':
+        final cast = await _characterCast();
         final parsed = promptDialogueLines(
           clip.prompt,
-          await _characterNames(),
+          cast.names,
+          aliases: cast.aliases,
         );
         if (parsed.isEmpty && promptDeclaresSilent(clip.prompt)) {
           // 提示词自己声明这一镜没有人说话：片段级结果就是空，
@@ -131,9 +133,10 @@ class ProductionDialogueService {
   Future<void> refreshAfterPromptChange(ProductionClipRow clip) async {
     final silent = clip.kind == 'video' && promptDeclaresSilent(clip.prompt);
     final rows = await stored(clip.id);
-    final lines = _linesOf(rows);
+    // 智能体提取过的那份比规则重算更可信，提示词变化不覆盖它。
+    // 「确认无台词」的空占位同样是智能体的结论，一并保留。
     if (!silent &&
-        lines.isNotEmpty &&
+        rows.isNotEmpty &&
         rows.every((row) => row.source == sourceAi)) {
       return;
     }
@@ -224,17 +227,20 @@ class ProductionDialogueService {
     required String source,
   }) => _dao.replaceFor(clipId, lines, source: source);
 
-  /// 落库行转台词：空内容行是「确认无台词」的占位，不算一条台词。
-  List<ProductionDialogueLine> _linesOf(List<ProductionClipDialogueRow> rows) =>
-      [
-        for (final row in rows)
-          if (row.content.trim().isNotEmpty)
-            (
-              characterId: row.characterId,
-              character: row.speaker.isEmpty ? null : row.speaker,
-              text: row.content,
-            ),
-      ];
+  /// 补齐历史片段：提示词现在能解析出台词、库里却没有记录时补一份。
+  ///
+  /// 提示词标记改版后，旧片段不必逐条重新保存提示词才能恢复台词；
+  /// 只有片段级规则真算出台词才写库，场次对白的兜底不进库。
+  Future<void> backfillFromPrompt(ProductionClipRow clip) async {
+    if ((await stored(clip.id)).isNotEmpty) {
+      return;
+    }
+    final result = await explicit(clip);
+    if (result.lines.isEmpty || result.source != sourcePrompt) {
+      return;
+    }
+    await _dao.replaceFor(clip.id, result.lines, source: sourcePrompt);
+  }
 
   Future<Map<String, String>> _characterNames() async {
     final profiles = await db.characterProfileDao.getAll();
@@ -242,6 +248,31 @@ class ProductionDialogueService {
       for (final profile in profiles)
         if (profile.name.trim().isNotEmpty) profile.id: profile.name.trim(),
     };
+  }
+
+  /// 角色称呼表：正式名与别名都指向同一个角色 id。
+  ///
+  /// 分镜提示词常按别名称呼角色（「小九的声音响起」），剧本里却是正式名
+  /// （系统），别名不参与匹配会让台词落不到角色上。
+  Future<({Map<String, String> names, Map<String, String> aliases})>
+  _characterCast() async {
+    final profiles = await db.characterProfileDao.getAll();
+    final names = <String, String>{};
+    final aliases = <String, String>{};
+    for (final profile in profiles) {
+      final name = profile.name.trim();
+      if (name.isEmpty) {
+        continue;
+      }
+      names[profile.id] = name;
+      for (final alias in profile.aliases) {
+        final text = alias.trim();
+        if (text.isNotEmpty) {
+          aliases[text] = profile.id;
+        }
+      }
+    }
+    return (names: names, aliases: aliases);
   }
 
   Future<List<ScreenplayElement>> _sceneElements(String? sceneId) async {

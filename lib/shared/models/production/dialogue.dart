@@ -50,24 +50,67 @@ List<ProductionDialogueLine> sceneDialogueLines(
   return lines;
 }
 
-/// 提示词台词：按全角引号成对取台词，说话人取引号前最近出现的角色名。
+/// 提示词台词：优先取 `<d>[语言] 原话</d>` 标记，没有标记时按全角引号成对取句。
 ///
-/// 只认场次已有的角色名，避免把动作描写里的名词当成人名；认不出就留空，
+/// `<d>` 是分镜提示词的台词标记：标记外写说话人、口音与发声窗口，标记内只放
+/// 语言标签和逐字原话。有标记时不再扫引号 —— 同一段里的「新手引导第二项」
+/// 这类引号是说明文字里的引用，不是台词。
+///
+/// [characterNames] 是「角色 id → 正式名」，[aliases] 是「别名 → 角色 id」：
+/// 提示词常按别名称呼角色（小九），台词清单要落回同一个角色（系统）。
+/// 说话人只认已有角色，避免把动作描写里的名词当成人名；认不出就留空，
 /// 由界面标成「未标注说话人」，不猜。
 List<ProductionDialogueLine> promptDialogueLines(
   String prompt,
-  Map<String, String> characterNames,
-) {
-  final byName = <String, String>{};
+  Map<String, String> characterNames, {
+  Map<String, String> aliases = const {},
+}) {
+  // 称呼（正式名 + 别名）→ 角色 id。
+  final byCall = <String, String>{};
   for (final entry in characterNames.entries) {
     final name = entry.value.trim();
     if (name.isNotEmpty) {
-      byName[name] = entry.key;
+      byCall[name] = entry.key;
+    }
+  }
+  for (final entry in aliases.entries) {
+    final alias = entry.key.trim();
+    if (alias.isNotEmpty) {
+      byCall.putIfAbsent(alias, () => entry.value);
     }
   }
   // 长名优先，避免「小李」抢了「小李老师」的匹配。
-  final names = byName.keys.toList()
+  final calls = byCall.keys.toList()
     ..sort((a, b) => b.length.compareTo(a.length));
+
+  /// 称呼落回角色：显示正式名，别名只用来认人。
+  ProductionDialogueLine lineOf(String call, String text) {
+    final id = byCall[call];
+    final name = id == null ? null : characterNames[id]?.trim();
+    return (
+      characterId: id,
+      character: name == null || name.isEmpty ? call : name,
+      text: text,
+    );
+  }
+
+  if (_spokenTag.hasMatch(prompt)) {
+    final tagged = <ProductionDialogueLine>[];
+    for (final match in _spokenTag.allMatches(prompt)) {
+      final text = _spokenText(match.group(1) ?? '');
+      if (text.isEmpty) {
+        continue;
+      }
+      final speaker = _taggedSpeaker(prompt.substring(0, match.start), calls);
+      tagged.add(
+        speaker == null
+            ? (characterId: null, character: null, text: text)
+            : lineOf(speaker, text),
+      );
+    }
+    return tagged;
+  }
+
   final lines = <ProductionDialogueLine>[];
   for (final match in _quoted.allMatches(prompt)) {
     final text = match.group(1)?.trim() ?? '';
@@ -75,14 +118,60 @@ List<ProductionDialogueLine> promptDialogueLines(
       continue;
     }
     final before = prompt.substring(math.max(0, match.start - 60), match.start);
-    final speaker = _speakerBefore(before, names);
-    lines.add((
-      characterId: speaker == null ? null : byName[speaker],
-      character: speaker,
-      text: text,
-    ));
+    final speaker = _speakerBefore(before, calls);
+    lines.add(
+      speaker == null
+          ? (characterId: null, character: null, text: text)
+          : lineOf(speaker, text),
+    );
   }
   return lines;
+}
+
+/// 分镜提示词的台词标记：`<d>[Chinese] 原话</d>`，可能跨切点分段。
+final _spokenTag = RegExp(r'<d>(.*?)</d>', dotAll: true);
+
+/// `<d>` 内开头的语言标签，如 `[Chinese]`、`[English]`、`[Cantonese]`。
+final _languageTag = RegExp(r'^\s*\[[^\]\n]{1,24}\]\s*');
+
+/// `<d>` 内除原话之外的标记：跨切点 `scenetrans`、被结尾截断 `cutoff`。
+final _spokenMarkup = RegExp(
+  r'</?(?:scenetrans|cutoff)\b[^>]*>',
+  caseSensitive: false,
+);
+
+final _whitespace = RegExp(r'\s+');
+
+/// `<d>` 内的原话：去掉语言标签与跨切点标记，空白归一，逐字保留标点。
+String _spokenText(String raw) => raw
+    .replaceAll(_spokenMarkup, ' ')
+    .replaceFirst(_languageTag, '')
+    .replaceAll(_whitespace, ' ')
+    .trim();
+
+/// `<d>` 的说话人：先看最后一个分句，再看整段最近出现的角色名。
+///
+/// 标记外通常写「小九在画内开口，标准普通话，…」或「沈凡的画外音响起，他用
+/// 普通话…地说。」——名字离标记十几个字，按最后一句截断会漏掉，所以整段兜一次。
+String? _taggedSpeaker(String before, List<String> names) {
+  // 标记前常隔一个空行：先削掉尾随空白，才不会把「这一段」取成空串。
+  final trimmed = before.trimRight();
+  final start = trimmed.lastIndexOf('\n');
+  final paragraph = trimmed.substring(start + 1);
+  final clause = _speakerBefore(paragraph, names);
+  if (clause != null) {
+    return clause;
+  }
+  var best = -1;
+  String? found;
+  for (final name in names) {
+    final at = paragraph.lastIndexOf(name);
+    if (at > best) {
+      best = at;
+      found = name;
+    }
+  }
+  return found;
 }
 
 final _quoted = RegExp(r'[“「]([^”」]+)[”」]');
@@ -93,9 +182,9 @@ final _quoted = RegExp(r'[“「]([^”」]+)[”」]');
 /// 否则预览会出现「提示词写无台词、列表却列整场对白」的矛盾。
 ///
 /// 「没有对白，只有旁白」这类声明附带旁白或画外音时不算空镜，避免误清台词；
-/// 引号里被人念到的「台词」二字也不算声明。
+/// 引号或 `<d>` 标记里被人念到的「台词」二字也不算声明。
 bool promptDeclaresSilent(String prompt) {
-  final plain = prompt.replaceAll(_quoted, '');
+  final plain = prompt.replaceAll(_spokenTag, '').replaceAll(_quoted, '');
   for (final match in _silentDeclaration.allMatches(plain)) {
     final tail = plain.substring(
       match.end,
