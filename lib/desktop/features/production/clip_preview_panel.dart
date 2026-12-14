@@ -221,7 +221,6 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
           }
           await submitProductionGeneration(
             context,
-            ref: ref,
             service: service,
             nodeId: node.id,
             kind: node.type,

@@ -548,7 +548,6 @@ class _ComposerForm extends HookConsumerWidget {
         context,
         () => submitProductionGeneration(
           context,
-          ref: ref,
           service: service,
           nodeId: node.id,
           kind: node.type,

@@ -20,13 +20,20 @@ import 'dialogue_service.dart';
 typedef ProductionPromptApply =
     Future<void> Function(ProductionClipRow clip, String prompt);
 
+/// 提示词改完之后重新提交一次生成；返回是否真的提交成功。
+///
+/// 由界面层提供：修好提示词却不重新出片，用户等于白反馈一次。
+typedef ProductionIssueRegenerate = Future<bool> Function();
+
 /// 问题处理流程
 ///
 /// 1. 预览窗口提交问题只落库（pending），不触发任何处理，便于后期批量处理。
 /// 2. 点「处理」把记录置为 processing，交给分镜修复智能体读该片段内容，
 ///    直接产出修复后的提示词与台词并写回片段，而不只是给建议。
-/// 3. 处理结束写回 resolved（含修改说明）/ failed（含原因）。
-/// 4. 预览里可以删掉一条不再需要的问题：只把行标删，处理中的记录不给删。
+/// 3. 提示词确实改了就用 [ProductionIssueRegenerate] 重新提交一次生成，
+///    新结果照旧进该片段的历史版本，采用仍由用户决定。
+/// 4. 处理结束写回 resolved（含修改说明）/ failed（含原因）。
+/// 5. 预览里可以删掉一条不再需要的问题：只把行标删，处理中的记录不给删。
 class ProductionIssueService {
   ProductionIssueService(this.db);
   final NovelContentDatabase db;
@@ -66,11 +73,13 @@ class ProductionIssueService {
 
   /// 让分镜修复智能体处理一条问题：先置处理中，再把修复结果写回片段。
   ///
+  /// 提示词改了就接着调 [regenerate] 重新出片，免得用户再手动点一遍「重新生成」。
   /// 后台调用，失败也写回 failed 说明，不向界面抛错；处理中的记录直接跳过。
   Future<void> handle(
     String issueId, {
     required AiClient aiClient,
     required ProductionPromptApply applyPrompt,
+    ProductionIssueRegenerate? regenerate,
   }) async {
     final issue = await db.productionIssueDao.getById(issueId);
     if (issue == null || issue.status == statusProcessing) {
@@ -132,8 +141,11 @@ class ProductionIssueService {
       ], timeout: const Duration(seconds: 120));
       final fix = _parseFix(response);
       final applied = <String>[];
+      String? regenerateNote;
       final fixedPrompt = fix.prompt.trim();
-      if (fixedPrompt.isNotEmpty && fixedPrompt != clip.prompt.trim()) {
+      final promptChanged =
+          fixedPrompt.isNotEmpty && fixedPrompt != clip.prompt.trim();
+      if (promptChanged) {
         _requireReferencesKept(clip.prompt, fixedPrompt);
         // 保存链路会校验提示词与引用，写不进去就算处理失败。
         await applyPrompt(clip, fixedPrompt);
@@ -155,12 +167,30 @@ class ProductionIssueService {
         );
         return;
       }
+      // 只改文字不出片等于没修：提示词变了就按新提示词再提交一次生成。
+      if (promptChanged && regenerate != null) {
+        try {
+          if (await regenerate()) {
+            applied.add('重新生成');
+          } else {
+            regenerateNote = '提示词已修复，但重新生成没能提交，可在预览里手动点「重新生成」。';
+          }
+        } catch (error, stackTrace) {
+          _log.error(
+            'issue regenerate failed issue=$issueId',
+            error: error,
+            stackTrace: stackTrace,
+          );
+          regenerateNote = '提示词已修复，但重新生成提交失败：$error';
+        }
+      }
+      final notes = [if (fix.summary.isNotEmpty) fix.summary, ?regenerateNote];
       await db.productionIssueDao.setStatus(
         issueId,
         statusResolved,
         result:
             '已更新${applied.join('、')}。\n\n'
-            '${fix.summary.isEmpty ? '处理完成，可在右侧提示词与台词面板核对。' : fix.summary}',
+            '${notes.isEmpty ? '处理完成，可在右侧提示词与台词面板核对。' : notes.join('\n\n')}',
       );
     } catch (error, stackTrace) {
       _log.error(

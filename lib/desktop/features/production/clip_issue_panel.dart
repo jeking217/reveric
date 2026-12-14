@@ -29,6 +29,7 @@ import '../../../shared/services/production/issue_service.dart';
 import '../../../shared/theme/theme.dart';
 import 'clip_issue_dialog.dart';
 import 'clip_issue_status.dart';
+import 'generate_submit.dart';
 import 'support.dart' show productionRun;
 
 /// 预览底部：左侧提交问题，右侧列出该片段的全部问题记录，两栏等宽。
@@ -59,6 +60,9 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
     useListenable(controller);
     final submitting = useState(false);
     final aiClient = ref.watch(aiServiceAsyncProvider(null)).asData?.value;
+    // 处理可能跑上一分多钟，预览那时也许已经关了：先把容器留下，
+    // 重新生成就不依赖这一层 widget 还活着。
+    final container = ProviderScope.containerOf(context, listen: false);
 
     // 智能体修复提示词走正常的画布保存链路：校验引用、记历史、刷新台词规则。
     Future<void> applyPromptFix(ProductionClipRow target, String prompt) {
@@ -72,6 +76,18 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
             novelId: service.novelId,
           )),
         ),
+      );
+    }
+
+    /// 修好提示词就按新提示词重新出片，结果进该片段的历史版本。
+    Future<bool> regenerate() {
+      return submitProductionGenerationDetached(
+        container,
+        // 预览还在就用它的 context 弹参考素材确认；关掉了就交给后台提交。
+        context: context,
+        service: service,
+        nodeId: node.id,
+        kind: node.type,
       );
     }
 
@@ -126,6 +142,7 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
             submittedId,
             aiClient: client,
             applyPrompt: applyPromptFix,
+            regenerate: regenerate,
           ),
         );
       } finally {
@@ -154,6 +171,7 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
           issue.id,
           aiClient: client,
           applyPrompt: applyPromptFix,
+          regenerate: regenerate,
         ),
       );
     }
