@@ -255,17 +255,41 @@ class MediaPreviewDialog extends HookConsumerWidget {
           );
     // 占位也按画面尺寸铺开：它代表的是这一镜的画面，不该缩成音频那么矮。
     final wideStage = isImage || isVideo || empty;
+    // 右侧挂详情面板（制作片段的各个分类）时窗口尺寸固定成 16:9 分镜视频
+    // 那一套：先按参考比例算一次舞台，素材只在舞台里按自身比例等比缩放，
+    // 竖图不会把窗口挤窄，横图也不会把窗口撑宽。
+    const referenceAspect = 16 / 9;
+    final fixedStage = detail != null;
+    final referenceWidth = math.min(maxWidth, maxHeight * referenceAspect);
+    final referenceHeight = referenceWidth / referenceAspect;
     var mediaHeight = wideStage
         ? maxHeight
         : RevericSizes.mediaPreviewAudioHeight;
     var mediaWidth = wideStage
         ? mediaHeight * aspect
         : RevericSizes.dialogWidth;
-    if (mediaWidth > maxWidth) {
+    var stageWidth = math.max(mediaWidth, RevericSizes.dialogWidth);
+    if (fixedStage) {
+      stageWidth = referenceWidth;
+      if (wideStage) {
+        // 先按高度铺满，超宽素材再按宽度收敛，始终等比。
+        mediaWidth = math.min(stageWidth, referenceHeight * aspect);
+        mediaHeight = mediaWidth / aspect;
+      } else {
+        // 音频没有画面比例：固定高度的条带居中，窗口尺寸仍与大画面一致。
+        mediaWidth = math.min(stageWidth, RevericSizes.dialogWidth);
+        mediaHeight = math.min(
+          referenceHeight,
+          RevericSizes.mediaPreviewAudioHeight,
+        );
+      }
+    } else if (mediaWidth > maxWidth) {
       mediaWidth = maxWidth;
       mediaHeight = maxWidth / aspect;
+      stageWidth = math.max(mediaWidth, RevericSizes.dialogWidth);
     }
-    final stageWidth = math.max(mediaWidth, RevericSizes.dialogWidth);
+    // 舞台高度：固定窗口时不随素材比例变化，素材在里面居中留白。
+    final stageHeight = fixedStage ? referenceHeight : mediaHeight;
     // 前后切换：有回调才有用，showNavigation 时即使到头也要把按钮留住（置灰）。
     final hasNavigation =
         showNavigation || onPrevious != null || onNext != null;
@@ -414,13 +438,15 @@ class MediaPreviewDialog extends HookConsumerWidget {
                   onSecondaryTapDown: isImage
                       ? (details) => openCopyMenu(details.globalPosition)
                       : null,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(RevericRadius.x2l),
-                    child: ColoredBox(
-                      color: colors.surfaceDim,
-                      child: SizedBox(
-                        height: mediaHeight,
-                        child: Center(
+                  // 舞台尺寸固定（分镜视频那一套），画面按自身比例在其中居中：
+                  // 圆角与底色只包住画面本身，两侧留白交给对话框底色。
+                  child: SizedBox(
+                    height: stageHeight,
+                    child: Center(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(RevericRadius.x2l),
+                        child: ColoredBox(
+                          color: colors.surfaceDim,
                           child: SizedBox(
                             width: mediaWidth,
                             height: mediaHeight,
@@ -509,7 +535,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
                           width: mediaPreviewDetailWidth,
                           height: footer == null
                               ? math.max(
-                                  mediaHeight + _controlsGutter,
+                                  stageHeight + _controlsGutter,
                                   math.min(
                                     _detailMinHeight,
                                     screen.height * 0.55,
@@ -517,7 +543,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
                                 )
                               : math.min(
                                   math.max(
-                                    mediaHeight + _controlsGutter,
+                                    stageHeight + _controlsGutter,
                                     math.min(
                                       _detailMinHeight,
                                       screen.height * 0.55,
