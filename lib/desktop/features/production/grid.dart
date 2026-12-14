@@ -220,17 +220,20 @@ class ProductionNodeGrid extends HookWidget {
           kind != 'segment' ||
           sceneOf(n) == activeScene;
     }).toList();
-    // 已采用结果、可预览的条目：预览窗口按这份顺序做上一个/下一个。
+    // 预览窗口按这份顺序做上一个/下一个：所有片段都进，没生成结果的也能打开。
     final previewTargets = <ProductionPreviewTarget>[];
     final previewIndexByNode = <String, int>{};
     for (final node in visible) {
       final clip = byId[node.clipId];
-      final assetId = productionPreviewAssetId(node, clip, assetsById);
-      if (clip == null || assetId == null) {
+      if (clip == null) {
         continue;
       }
       previewIndexByNode[node.id] = previewTargets.length;
-      previewTargets.add((node: node, clip: clip, assetId: assetId));
+      previewTargets.add((
+        node: node,
+        clip: clip,
+        assetId: productionPreviewAssetId(node, clip, assetsById),
+      ));
     }
     final filters = {
       'character': LocaleKeys.productionCharacter,
@@ -348,36 +351,35 @@ class ProductionNodeGrid extends HookWidget {
                         assetsById,
                       ),
                     );
+                    // 有片段就走统一预览窗口（没结果也给空画面槽）；
+                    // 直接引资产的节点退回普通媒体预览；都没有才只能进画布。
+                    final previewIndex = previewIndexByNode[node.id];
+                    final previewAssetId = entry.previewAssetId;
                     return ProductionGridCard(
                       service: service,
                       entry: entry,
                       taskActions: taskActions,
                       onOpen: () => onOpen(node),
-                      onPreview: entry.previewAssetId == null
-                          ? null
-                          : () {
-                              final index = previewIndexByNode[node.id];
-                              if (index == null) {
-                                productionRun(
-                                  context,
-                                  () => previewProductionAsset(
-                                    context,
-                                    service,
-                                    entry.previewAssetId!,
-                                  ),
-                                );
-                                return;
-                              }
-                              productionRun(
+                      onPreview: previewIndex != null
+                          ? () => productionRun(
+                              context,
+                              () => previewProductionClip(
                                 context,
-                                () => previewProductionClip(
-                                  context,
-                                  service: service,
-                                  targets: previewTargets,
-                                  index: index,
-                                ),
-                              );
-                            },
+                                service: service,
+                                targets: previewTargets,
+                                index: previewIndex,
+                              ),
+                            )
+                          : previewAssetId == null
+                          ? null
+                          : () => productionRun(
+                              context,
+                              () => previewProductionAsset(
+                                context,
+                                service,
+                                previewAssetId,
+                              ),
+                            ),
                     );
                   },
                 ),

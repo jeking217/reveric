@@ -1,4 +1,5 @@
-// 职责: 列表视图的单张节点卡片 — 点击直接预览已采用的结果，悬停时给出进入画布的入口。
+// 职责: 列表视图的单张节点卡片 — 点击一律先开预览（没有结果也给空画面槽），
+//       缩略图右下角常显「在画布中打开」入口。
 // 关联文件:
 //   lib/desktop/features/production/grid.dart
 //   lib/desktop/features/production/node_card.dart
@@ -34,7 +35,10 @@ typedef ProductionGridEntry = ({
   String? previewAssetId,
 });
 
-/// 列表卡片：有可预览结果时点击直接预览，没有结果时点击进入画布继续生成。
+/// 列表卡片：点击先开这一条的预览窗口；缩略图右下角常显进入画布的入口。
+///
+/// 预览窗口对所有类别同一套布局与功能，没有生成结果时媒体区显示空画面槽，
+/// 因此「点卡片」到哪儿不再取决于有没有结果，进入画布改由角落按钮明确触发。
 class ProductionGridCard extends HookWidget {
   const ProductionGridCard({
     super.key,
@@ -48,7 +52,7 @@ class ProductionGridCard extends HookWidget {
   final ProductionGridEntry entry;
   final VoidCallback onOpen;
 
-  /// 有可预览结果时的入口；由列表统一传入，才能在同列表里前后切换。
+  /// 预览入口；为 null（没有片段也没有可读素材）时点卡片才会进画布。
   final VoidCallback? onPreview;
   final ProductionTaskActions? taskActions;
 
@@ -56,115 +60,104 @@ class ProductionGridCard extends HookWidget {
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
-    final hovered = useState(false);
     final node = entry.node;
     final clip = entry.clip;
     final assetId = entry.previewAssetId;
-    // 只有「已采用结果的片段」才谈得上预览；其余一律进画布，不在这里开空窗。
-    final previewable = assetId != null && onPreview != null;
+    final previewable = onPreview != null;
     final radius = BorderRadius.circular(RevericRadius.large);
-    return MouseRegion(
-      onEnter: (_) => hovered.value = true,
-      onExit: (_) => hovered.value = false,
-      child: Material(
-        key: ValueKey('production-grid-${node.id}'),
-        color: colors.surfaceContainerHigh,
+    return Material(
+      key: ValueKey('production-grid-${node.id}'),
+      color: colors.surfaceContainerHigh,
+      borderRadius: radius,
+      child: InkWell(
+        onTap: () {
+          _log.debug(
+            'grid card tap node=${node.id} clip=${clip?.id} '
+            'asset=${assetId ?? 'none'} action=${previewable ? 'preview' : 'canvas'}',
+          );
+          if (previewable) {
+            onPreview!();
+            return;
+          }
+          onOpen();
+        },
         borderRadius: radius,
-        child: InkWell(
-          onTap: () {
-            _log.debug(
-              'grid card tap node=${node.id} clip=${clip?.id} '
-              'asset=${assetId ?? 'none'} action=${previewable ? 'preview' : 'canvas'}',
-            );
-            if (previewable) {
-              onPreview!();
-              return;
-            }
-            onOpen();
-          },
-          borderRadius: radius,
-          child: Padding(
-            padding: const EdgeInsets.all(RevericSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      node.type == canvasNodeTypeStaging
-                          ? Center(
-                              child: RevericIcon(
-                                RevericIcons.cube,
-                                color: colors.textMuted,
-                              ),
-                            )
-                          : ProductionAdoptedFrame(
-                              service: service,
-                              assetId:
-                                  clip?.adoptedAssetId ?? node.mediaAssetId,
-                              node: node.isGenerationNode ? node : null,
-                            ),
-                      // 有结果时悬停才让位给预览；还没结果的卡片常显「进入画布」，
-                      // 免得点下去不知道会进画布还是弹东西。
-                      if (hovered.value || !previewable)
-                        Positioned(
-                          right: RevericSpacing.xxs,
-                          bottom: RevericSpacing.xxs,
-                          child: _OpenCanvasAction(
-                            tooltip: context.t(
-                              LocaleKeys.productionOpenInCanvas,
-                            ),
-                            onTap: onOpen,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: RevericSpacing.sm),
-                Text(
-                  entry.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: typo.uiSemibold,
-                ),
-                if (entry.subtitle case final subtitle?)
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: typo.uiTiny.copyWith(color: colors.textMuted),
-                  ),
-                Row(
+        child: Padding(
+          padding: const EdgeInsets.all(RevericSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    if (clip != null)
-                      Expanded(
-                        child: ProductionTaskStatus(
-                          shots: service.shots,
-                          database: service.library.database,
-                          novelId: service.novelId,
-                          clipId: clip.id,
-                          actions: taskActions,
-                          compact: true,
-                        ),
-                      )
-                    else
-                      const Spacer(),
-                    if (entry.uses > 0)
-                      Row(
-                        children: [
-                          RevericIcon(
-                            RevericIcons.flow_arrow,
-                            size: 12,
-                            color: colors.textMuted,
+                    node.type == canvasNodeTypeStaging
+                        ? Center(
+                            child: RevericIcon(
+                              RevericIcons.cube,
+                              color: colors.textMuted,
+                            ),
+                          )
+                        : ProductionAdoptedFrame(
+                            service: service,
+                            assetId: clip?.adoptedAssetId ?? node.mediaAssetId,
+                            node: node.isGenerationNode ? node : null,
                           ),
-                          Text('${entry.uses}', style: typo.uiTiny),
-                        ],
+                    // 点卡片只开预览，进画布改由这个角落按钮明确触发，常显。
+                    Positioned(
+                      right: RevericSpacing.xxs,
+                      bottom: RevericSpacing.xxs,
+                      child: _OpenCanvasAction(
+                        tooltip: context.t(LocaleKeys.productionOpenInCanvas),
+                        onTap: onOpen,
                       ),
+                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: RevericSpacing.sm),
+              Text(
+                entry.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: typo.uiSemibold,
+              ),
+              if (entry.subtitle case final subtitle?)
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: typo.uiTiny.copyWith(color: colors.textMuted),
+                ),
+              Row(
+                children: [
+                  if (clip != null)
+                    Expanded(
+                      child: ProductionTaskStatus(
+                        shots: service.shots,
+                        database: service.library.database,
+                        novelId: service.novelId,
+                        clipId: clip.id,
+                        actions: taskActions,
+                        compact: true,
+                      ),
+                    )
+                  else
+                    const Spacer(),
+                  if (entry.uses > 0)
+                    Row(
+                      children: [
+                        RevericIcon(
+                          RevericIcons.flow_arrow,
+                          size: 12,
+                          color: colors.textMuted,
+                        ),
+                        Text('${entry.uses}', style: typo.uiTiny),
+                      ],
+                    ),
+                ],
+              ),
+            ],
           ),
         ),
       ),

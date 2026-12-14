@@ -71,6 +71,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
     this.onPrevious,
     this.onNext,
     this.showNavigation = false,
+    this.placeholder,
   }) : path = asset.path!,
        type = asset.type,
        name = asset.name,
@@ -90,7 +91,27 @@ class MediaPreviewDialog extends HookConsumerWidget {
     this.onPrevious,
     this.onNext,
     this.showNavigation = false,
+    this.placeholder,
   });
+
+  /// 只有画面槽、没有媒体的预览：布局与普通预览完全一致，媒体区贴给定占位。
+  ///
+  /// 分镜还没生成结果时也走得进同一个窗口，提示词、问题与历史版本照样能用。
+  const MediaPreviewDialog.placeholder({
+    super.key,
+    required this.name,
+    required this.pathResolver,
+    required this.placeholder,
+    this.detail,
+    this.footer,
+    this.onPrevious,
+    this.onNext,
+    this.showNavigation = false,
+  }) : path = '',
+       type = 'image',
+       autoplay = false,
+       temporary = false,
+       clipboard = null;
   final String path;
   final String type;
   final String name;
@@ -101,6 +122,10 @@ class MediaPreviewDialog extends HookConsumerWidget {
 
   /// 应用自己生成的临时文件（如剪辑预览渲染），不在素材库内，直接按绝对路径打开。
   final bool temporary;
+
+  /// 没有可读媒体时的画面槽（分镜还没生成结果）：有它就不碰播放器，
+  /// 也不去解析空路径，原样画进媒体区，窗口其余部分不受影响。
+  final Widget? placeholder;
 
   /// 媒体右侧的详情面板（制作片段用来改提示词、看台词）；为 null 时只显示媒体。
   final Widget? detail;
@@ -125,11 +150,13 @@ class MediaPreviewDialog extends HookConsumerWidget {
     final failed = useState(false);
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
+    // 只有占位时整条播放链路都不启动：没有路径可解析，也没有东西可播。
+    final empty = placeholder != null;
     String resolveFilePath() =>
         temporary ? path : pathResolver.resolvePath(path);
     useEffect(() {
       var active = true;
-      if (type != 'image') {
+      if (!empty && type != 'image') {
         Future<void>(() async {
           if (!active) {
             return;
@@ -159,7 +186,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
         active = false;
         unawaited(playback.release(owner));
       };
-    }, [path, playback, pathResolver, owner, autoplay, temporary]);
+    }, [path, playback, pathResolver, owner, autoplay, temporary, empty, type]);
     useOnAppLifecycleStateChange((previous, current) {
       if (current != AppLifecycleState.resumed) {
         if (ready.value) {
@@ -167,11 +194,11 @@ class MediaPreviewDialog extends HookConsumerWidget {
         }
       }
     });
-    final isImage = type == 'image';
+    final isImage = !empty && type == 'image';
     const double? storedAspect = null;
     final imageFile = useMemoized(
       () => isImage ? FileImage(File(resolveFilePath())) : null,
-      [path, pathResolver, temporary],
+      [path, pathResolver, temporary, isImage],
     );
     // Older images may lack stored dimensions; read the decoded size so the
     // stage still matches the picture instead of falling back to 16:9.
@@ -191,7 +218,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
       stream.addListener(listener);
       return () => stream.removeListener(listener);
     }, [imageFile, storedAspect]);
-    final isVideo = type == 'video';
+    final isVideo = !empty && type == 'video';
     final videoSize = ready.value ? playback.player.value.size : null;
     // Fit the stage to the media's own ratio so portrait clips are not
     // squeezed into a wide box with heavy letterboxing.
@@ -226,10 +253,12 @@ class MediaPreviewDialog extends HookConsumerWidget {
               availableHeight - _chromeExtent - footerExtent - _controlsGutter,
             ),
           );
-    var mediaHeight = isImage || isVideo
+    // 占位也按画面尺寸铺开：它代表的是这一镜的画面，不该缩成音频那么矮。
+    final wideStage = isImage || isVideo || empty;
+    var mediaHeight = wideStage
         ? maxHeight
         : RevericSizes.mediaPreviewAudioHeight;
-    var mediaWidth = isImage || isVideo
+    var mediaWidth = wideStage
         ? mediaHeight * aspect
         : RevericSizes.dialogWidth;
     if (mediaWidth > maxWidth) {
@@ -237,7 +266,12 @@ class MediaPreviewDialog extends HookConsumerWidget {
       mediaHeight = maxWidth / aspect;
     }
     final stageWidth = math.max(mediaWidth, RevericSizes.dialogWidth);
-    final Widget media = isImage
+    // 前后切换：有回调才有用，showNavigation 时即使到头也要把按钮留住（置灰）。
+    final hasNavigation =
+        showNavigation || onPrevious != null || onNext != null;
+    final Widget media = empty
+        ? placeholder!
+        : isImage
         ? Image(
             image: imageFile!,
             fit: BoxFit.contain,
@@ -397,16 +431,33 @@ class MediaPreviewDialog extends HookConsumerWidget {
                     ),
                   ),
                 ),
-                if (ready.value && !failed.value) ...[
+                if (empty && hasNavigation) ...[
+                  // 还没生成结果时没有播放器，但同列表的前后切换照样给出来。
+                  const SizedBox(height: RevericSpacing.sm),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      RevericIconButton(
+                        icon: RevericIcons.skip_back,
+                        tooltip: context.t(LocaleKeys.mediaPrevious),
+                        onPressed: onPrevious,
+                      ),
+                      RevericIconButton(
+                        icon: RevericIcons.skip_forward,
+                        tooltip: context.t(LocaleKeys.mediaNext),
+                        onPressed: onNext,
+                      ),
+                    ],
+                  ),
+                ],
+                if (!empty && ready.value && !failed.value) ...[
                   const SizedBox(height: RevericSpacing.sm),
                   Row(
                     children: [
                       Expanded(
                         child: PlaybackControls(player: playback.player),
                       ),
-                      if (showNavigation ||
-                          onPrevious != null ||
-                          onNext != null) ...[
+                      if (hasNavigation) ...[
                         const SizedBox(width: RevericSpacing.xs),
                         RevericIconButton(
                           icon: RevericIcons.skip_back,

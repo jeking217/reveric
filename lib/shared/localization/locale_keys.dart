@@ -537,6 +537,12 @@ abstract final class LocaleKeys {
       'screenplay.production.previewRegenerate';
   static const productionPreviewGenerating =
       'screenplay.production.previewGenerating';
+  static const productionPreviewUntitled =
+      'screenplay.production.previewUntitled';
+  static const productionPreviewNoResult =
+      'screenplay.production.previewNoResult';
+  static const productionPreviewNoResultHint =
+      'screenplay.production.previewNoResultHint';
   static const productionPreviewDialogue =
       'screenplay.production.previewDialogue';
   static const productionPreviewDialogueScene =

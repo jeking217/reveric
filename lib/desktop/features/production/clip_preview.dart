@@ -11,6 +11,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import '../../../shared/components/reveric_button.dart';
 import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
@@ -21,6 +22,8 @@ import '../asset/media_preview.dart';
 import 'clip_issue_panel.dart';
 import 'clip_preview_panel.dart';
 import 'clip_version_panel.dart';
+import 'support.dart' show productionRun;
+import 'upload.dart' show pickProductionResult, uploadProductionResult;
 
 final _log = AppLogger.forModule('Production');
 
@@ -28,13 +31,16 @@ final _log = AppLogger.forModule('Production');
 typedef ProductionPreviewTarget = ({
   CanvasNode node,
   ProductionClipRow clip,
-  String assetId,
+
+  /// 这一条现在要放的素材；还没生成结果时为 null，窗口改画空画面槽。
+  String? assetId,
 });
 
 /// 片段预览：标题用片段名，右侧面板展示这次生成的提示词与该段台词。
 ///
-/// 传入同列表里已采用结果的片段即可用底部按钮前后切换；没有提示词的片段
-/// （人物/地点肖像这类由档案组装的）只当普通预览，不给空输入框。
+/// 人物 / 地点 / 图鉴 / 视频 / 图片 / 音频 / 分镜共用这一套窗口与功能，
+/// 只有媒体区不同；还没生成结果的片段也能打开，媒体区画成空画面槽。
+/// 同列表的片段靠底部按钮前后切换。
 ///
 /// [followAdopted] 为 true 时跟随片段采用的素材（列表页语义）；从任务面板
 /// 打开某一条生成结果时传 false，窗口停留在用户点开的那份结果上。
@@ -113,9 +119,12 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
 
   Future<_ResolvedTarget> _resolve() async {
     final target = _targets[_index];
-    final asset = await widget.service.requireAsset(
-      _viewingAssetId ?? target.assetId,
-    );
+    final assetId = _viewingAssetId ?? target.assetId;
+    if (assetId == null) {
+      // 还没生成结果：窗口照样打开，媒体区交给空画面槽。
+      return (target: target, file: null);
+    }
+    final asset = await widget.service.requireAsset(assetId);
     final file = await widget.service.requireFile(
       asset.path!,
       type: asset.type,
@@ -242,7 +251,6 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
         final file = visible.file;
         final clip = target.clip;
         final title = clip.title.trim();
-        final hasPrompt = clip.prompt.trim().isNotEmpty;
         // 看历史版本时在标题后缀上版本号，一眼看出现在放的不是采用的那条。
         final viewing = _viewingVersion;
         final versionTag = viewing == null
@@ -251,7 +259,63 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
                 LocaleKeys.productionVersionsNumber,
                 namedArgs: {'number': '$viewing'},
               );
-        final baseName = title.isEmpty ? file.name : title;
+        final baseName = title.isEmpty
+            ? context.t(LocaleKeys.productionPreviewUntitled)
+            : title;
+        // 所有类别共用这一套窗口：右侧提示词与台词、底部问题与历史版本；
+        // 差别只在媒体区放的是什么，图片按自身比例等比显示。
+        final detail = ProductionClipPreviewPanel(
+          service: widget.service,
+          node: target.node,
+          clip: clip,
+        );
+        final footer = Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 问题反馈与记录占媒体那一列的宽度；历史版本按右侧台词面板的宽度
+            // 固定一栏，右边界与上方的台词面板对齐，正好落在它下面。
+            Expanded(
+              child: ProductionClipIssuePanel(
+                service: widget.service,
+                node: target.node,
+                clip: clip,
+              ),
+            ),
+            const SizedBox(width: RevericSpacing.lg),
+            SizedBox(
+              width: mediaPreviewDetailWidth,
+              child: ProductionClipVersionPanel(
+                service: widget.service,
+                node: target.node,
+                clip: clip,
+                viewingAssetId: _viewingAssetId,
+                onPreview: _viewVersion,
+                onBackToCurrent: _viewingAssetId == null
+                    ? null
+                    : _backToAdopted,
+              ),
+            ),
+          ],
+        );
+        final onPrevious = _index > 0 ? () => _step(-1) : null;
+        final onNext = _index < _targets.length - 1 ? () => _step(1) : null;
+        if (file == null) {
+          // 还没生成结果也进同一个窗口：媒体区换成空画面槽，其余照旧可用。
+          return MediaPreviewDialog.placeholder(
+            key: ValueKey('production-clip-empty-${clip.id}'),
+            name: versionTag == null ? baseName : '$baseName · $versionTag',
+            pathResolver: widget.service.library,
+            placeholder: _ClipPreviewEmptyStage(
+              service: widget.service,
+              node: target.node,
+            ),
+            detail: detail,
+            footer: footer,
+            showNavigation: true,
+            onPrevious: onPrevious,
+            onNext: onNext,
+          );
+        }
         return MediaPreviewDialog.file(
           // 切片段、换历史版本都要整体重建：播放器、面板按新素材重新初始化。
           key: ValueKey(file.path),
@@ -260,51 +324,89 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
           name: versionTag == null ? baseName : '$baseName · $versionTag',
           autoplay: file.type == 'video',
           pathResolver: widget.service.library,
-          detail: hasPrompt
-              ? ProductionClipPreviewPanel(
-                  service: widget.service,
-                  node: target.node,
-                  clip: clip,
-                )
-              : null,
-          footer: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 问题反馈与记录占媒体那一列的宽度；历史版本按右侧台词面板的宽度
-              // 固定一栏，右边界与上方的台词面板对齐，正好落在它下面。
-              Expanded(
-                child: ProductionClipIssuePanel(
-                  service: widget.service,
-                  node: target.node,
-                  clip: clip,
-                ),
-              ),
-              const SizedBox(width: RevericSpacing.lg),
-              SizedBox(
-                width: mediaPreviewDetailWidth,
-                child: ProductionClipVersionPanel(
-                  service: widget.service,
-                  node: target.node,
-                  clip: clip,
-                  viewingAssetId: _viewingAssetId,
-                  onPreview: _viewVersion,
-                  onBackToCurrent: _viewingAssetId == null
-                      ? null
-                      : _backToAdopted,
-                ),
-              ),
-            ],
-          ),
+          detail: detail,
+          footer: footer,
           showNavigation: true,
-          onPrevious: _index > 0 ? () => _step(-1) : null,
-          onNext: _index < _targets.length - 1 ? () => _step(1) : null,
+          onPrevious: onPrevious,
+          onNext: onNext,
         );
       },
     );
   }
 }
 
+/// 还没生成结果时的画面槽：沿用卡片空态的上传 / 资产库入口，再补一句说明。
+///
+/// 空槽就是这一镜现在没有画面，做了上传或采用之后预览会跟着换上新素材。
+class _ClipPreviewEmptyStage extends StatelessWidget {
+  const _ClipPreviewEmptyStage({required this.service, required this.node});
+  final ProductionCanvasService service;
+  final CanvasNode node;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    return Padding(
+      padding: const EdgeInsets.all(RevericSpacing.x2l),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RevericIcon(
+              node.type == canvasNodeTypeImage
+                  ? RevericIcons.image
+                  : RevericIcons.movie_outlined,
+              size: 36,
+              color: colors.textSubtle,
+            ),
+            const SizedBox(height: RevericSpacing.sm),
+            Text(
+              context.t(LocaleKeys.productionPreviewNoResult),
+              style: typo.uiSemibold.copyWith(color: colors.textSecondary),
+            ),
+            const SizedBox(height: RevericSpacing.xxs),
+            Text(
+              context.t(LocaleKeys.productionPreviewNoResultHint),
+              textAlign: TextAlign.center,
+              style: typo.uiTiny.copyWith(color: colors.textMuted),
+            ),
+            const SizedBox(height: RevericSpacing.md),
+            Wrap(
+              spacing: RevericSpacing.xs,
+              runSpacing: RevericSpacing.xs,
+              alignment: WrapAlignment.center,
+              children: [
+                RevericButton.text(
+                  icon: RevericIcons.upload,
+                  label: context.t(LocaleKeys.commonUpload),
+                  size: RevericButtonSize.compact,
+                  onPressed: () => productionRun(
+                    context,
+                    () => uploadProductionResult(context, service, node),
+                  ),
+                ),
+                RevericButton.text(
+                  icon: RevericIcons.folder_outlined,
+                  label: context.t(LocaleKeys.productionAssets),
+                  size: RevericButtonSize.compact,
+                  onPressed: () => productionRun(
+                    context,
+                    () => pickProductionResult(context, service, node),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 typedef _ResolvedTarget = ({
   ProductionPreviewTarget target,
-  ProductionMediaFile file,
+
+  /// 这一条要放的媒体文件；还没生成结果时为 null，媒体区给空画面槽。
+  ProductionMediaFile? file,
 });
