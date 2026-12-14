@@ -46,6 +46,7 @@ class AudioTaskService {
     required this.beforeSubmit,
     required this.recoverSources,
     this.query,
+    this.cancelRemote,
     this.pollInterval = const Duration(seconds: 2),
   });
   final AppDatabase database;
@@ -58,6 +59,10 @@ class AudioTaskService {
     double? seconds,
   })
   download;
+
+  /// 通知上游取消任务。可选：多数音频渠道没有取消路由，配乐引擎有。
+  final Future<void> Function(AiProvider provider, String predictionId)?
+  cancelRemote;
   final _outputs = <String, AudioGenerationResult>{};
   final Future<void> Function(String novelId, String type, String id)
   beforeCreate;
@@ -318,6 +323,7 @@ class AudioTaskService {
   }
 
   Future<void> _cancel(String id) async {
+    final snapshot = await requireRun(id);
     final cancelled = await database.transaction(() async {
       final task = await requireRun(id);
       if (!GenerationTaskDao.canRequestCancellation(task)) {
@@ -334,6 +340,26 @@ class AudioTaskService {
     if (cancelled) {
       _active[id]?.cancel();
       _outputs.remove(id);
+      // 上游任务还在跑（配乐引擎只有一个 worker，本地取消停不掉它），
+      // 通知一次让算力早点空出来；失败不影响本地已经完成的取消。
+      unawaited(_cancelRemote(id, snapshot));
+    }
+  }
+
+  Future<void> _cancelRemote(String id, GenerationTask task) async {
+    final remote = cancelRemote;
+    final predictionId = task.providerTaskId;
+    if (remote == null || predictionId == null || predictionId.isEmpty) {
+      return;
+    }
+    try {
+      final provider = await database.aiProviderDao.getById(task.providerId);
+      if (provider == null) {
+        return;
+      }
+      await remote(provider, predictionId);
+    } catch (error) {
+      _log.warning('Audio remote cancel failed taskId=$id error=$error');
     }
   }
 

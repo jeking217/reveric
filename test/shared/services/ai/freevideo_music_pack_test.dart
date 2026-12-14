@@ -118,4 +118,22 @@ void main() {
       }
     });
   });
+
+  group('取消远端任务', () {
+    test('取消走剪辑页的 cancel 路由，body 只有 id', () async {
+      final requests = <http.Request>[];
+      final agent = _agent(
+        MockClient((request) async {
+          requests.add(request);
+          return http.Response('{}', 200);
+        }),
+      );
+
+      await agent.cancelMusic('m-0123456789abcdef');
+
+      expect(requests.single.method, 'POST');
+      expect(requests.single.url.path, '/freevideo/editor/music/cancel');
+      expect(jsonDecode(requests.single.body), {'id': 'm-0123456789abcdef'});
+    });
+  });
 }

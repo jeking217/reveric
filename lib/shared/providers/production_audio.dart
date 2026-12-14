@@ -172,6 +172,23 @@ final audioTaskServiceProvider = Provider<AudioTaskService>((ref) {
                 seconds: seconds,
               )
             : downloadAudioProviderOutput(url, provider: provider),
+    cancelRemote: (provider, predictionId) async {
+      // 只有配乐有取消路由；语音任务 id 是 `j` 前缀，引擎没有对应入口。
+      if (provider.type != 'freevideo' ||
+          !predictionId.startsWith(FreeVideoAgentClient.musicJobPrefix)) {
+        return;
+      }
+      final transport = provider.createProxyClient() ?? http.Client();
+      try {
+        await FreeVideoMusicClient(
+          provider: provider,
+          client: transport,
+          apiKey: provider.effectiveApiKey,
+        ).cancelRemote(predictionId);
+      } finally {
+        transport.close();
+      }
+    },
     beforeCreate: results.beforeCreate,
     beforeSubmit: results.beforeSubmit,
     recoverSources: results.recover,
