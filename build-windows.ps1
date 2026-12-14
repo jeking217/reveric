@@ -43,6 +43,27 @@ function Write-Warning($msg) {
   Write-Host "==> $msg" -ForegroundColor Yellow
 }
 
+# 原生命令（flutter / fastforge）会把镜像提示等写到 stderr，在 ErrorActionPreference=Stop
+# 下这些提示会被当成终止错误；这里先捕获输出、再按退出码判定，日志照常输出。
+function Invoke-Native([scriptblock]$Command, [string]$FailureMessage) {
+  # Windows PowerShell 5.1 里 stderr 会被包成 ErrorRecord，Stop 偏好下就地终止，先把偏好降下来
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    $output = & $Command 2>&1
+    $code = $LASTEXITCODE
+  }
+  finally {
+    $ErrorActionPreference = $previous
+  }
+  foreach ($line in $output) {
+    Write-Host "$line"
+  }
+  if ($code -ne 0) {
+    throw "$FailureMessage（退出码 $code）"
+  }
+}
+
 # ----- 前置检查 -----
 Write-Step "检查前置依赖..."
 
@@ -85,16 +106,32 @@ if (-not (Test-Path $PubspecPath)) {
 if (-not $SkipInstallTools) {
   Write-Step "安装/检查打包工具..."
 
-  # Inno Setup — 确认已安装
-  $innoPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-  if (-not (Test-Path $innoPath)) {
+  # Inno Setup — 确认已安装（winget 按用户安装时落在 LOCALAPPDATA，不一定是 Program Files）
+  $innoCandidates = @(
+    "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+    "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+    "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+  )
+  $innoPath = $innoCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if (-not $innoPath) {
+    $innoCommand = Get-Command "iscc" -ErrorAction SilentlyContinue
+    if ($innoCommand) {
+      $innoPath = $innoCommand.Source
+    }
+  }
+  if (-not $innoPath) {
     Write-Error "未找到 Inno Setup。请手动安装 (https://jrsoftware.org/isdl.php)，然后重新运行。`n  或用 -SkipInstallTools 跳过此检查（如果已安装在其他路径）。"
     exit 1
   }
-  Write-Success "Inno Setup 已安装"
+  # fastforge 通过 PATH 调用 ISCC，按用户安装后需手动补一次
+  $innoDir = Split-Path -Parent $innoPath
+  if (($env:PATH -split ';') -notcontains $innoDir) {
+    $env:PATH = "$innoDir;$env:PATH"
+  }
+  Write-Success "Inno Setup 已安装（$innoPath）"
 
   # 中文语言文件
-  $langDir = "C:\Program Files (x86)\Inno Setup 6\Languages"
+  $langDir = Join-Path $innoDir "Languages"
   $langFile = Join-Path $langDir "ChineseSimplified.isl"
   if (-not (Test-Path $langFile)) {
     Write-Step "下载 Inno Setup 中文语言文件..."
@@ -164,24 +201,28 @@ print(f'Version set to $Version')
       $result.Add($line)
     }
   }
-  $result | Set-Content $PubspecPath -Encoding utf8
+  # 用无 BOM 的 UTF-8 写回，Set-Content -Encoding utf8 在 PowerShell 5.1 会带上 BOM
+  [System.IO.File]::WriteAllLines($PubspecPath, $result, (New-Object System.Text.UTF8Encoding($false)))
   Write-Success "sqlite3 hooks disabled"
 
   # ----- 清除 sqlite3 hook 缓存，强制重新执行 -----
   Write-Step "清除 sqlite3 hook 缓存..."
   $hookCache = Join-Path $ProjectRoot ".dart_tool/hooks_runner/sqlite3"
   if (Test-Path $hookCache) {
-    Remove-Item -Recurse -Force $hookCache
-    Write-Success "sqlite3 hook 缓存已清除"
+    # 编辑器/分析服务可能仍持有 .lock，删不掉只提示不中断（hooks 已禁用，缓存留着也不影响本次构建）
+    try {
+      Remove-Item -Recurse -Force $hookCache -ErrorAction Stop
+      Write-Success "sqlite3 hook 缓存已清除"
+    }
+    catch {
+      Write-Warning "sqlite3 hook 缓存被占用，跳过清除（$($_.Exception.Message)）"
+    }
   }
 
   # ----- flutter pub get -----
   Write-Step "flutter pub get..."
   Push-Location $ProjectRoot
-  flutter pub get
-  if ($LASTEXITCODE -ne 0) {
-    throw "flutter pub get 失败"
-  }
+  Invoke-Native { flutter pub get } "flutter pub get 失败"
 
   # ----- 清理旧产物 -----
   Write-Step "清理旧 EXE 产物..."
@@ -193,10 +234,7 @@ print(f'Version set to $Version')
   # ----- 构建 EXE 安装包 -----
   Write-Step "构建 Windows EXE 安装包 (fastforge windows-exe)..."
   & "$ProjectRoot/third/depth-native/prepare-product-windows.ps1"
-  fastforge release --name release --jobs windows-exe --skip-clean
-  if ($LASTEXITCODE -ne 0) {
-    throw "fastforge windows-exe 构建失败"
-  }
+  Invoke-Native { fastforge release --name release --jobs windows-exe --skip-clean } "fastforge windows-exe 构建失败"
 
   Pop-Location
 

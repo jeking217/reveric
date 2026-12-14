@@ -1,4 +1,60 @@
 {
+  "0.11.3": {
+    "summary": {
+      "zh": "接入 FreeVideo 本机图片、视频、语音与配乐，分镜预览可改提示词、看历史版本并提交问题",
+      "en": "Integrate FreeVideo local image, video, speech and music, and preview shots with prompt editing, version history and issue reports"
+    },
+    "added": [
+      {
+        "zh": "新增 FreeVideo 供应商，可用本机引擎生成图片、视频，并用预设音色、参考音频或描述合成语音。",
+        "en": "Added the FreeVideo provider for local image and video generation, plus speech from a preset voice, reference audio, or description."
+      },
+      {
+        "zh": "新增本机配乐：曲目时长跟随片段，结尾自动淡出，有台词的地方自动压低。",
+        "en": "Added local music: the track follows the shot duration, fades out at the end, and is ducked under dialogue."
+      },
+      {
+        "zh": "分镜预览新增历史版本栏，可先看结果再决定采用，也可删除不再需要的版本。",
+        "en": "Added a version history panel in shot preview to review a result before adopting it, or delete versions you no longer need."
+      },
+      {
+        "zh": "人物参考音可就地试听、设为默认，也可用语音模型现场生成。",
+        "en": "Character reference voices can be previewed in place, set as default, or generated on the spot with a speech model."
+      },
+      {
+        "zh": "分镜预览可直接提交问题，处理完会改写提示词并重新提交生成。",
+        "en": "Issues can be reported right in the shot preview; handling one rewrites the prompt and resubmits the generation."
+      }
+    ],
+    "improved": [
+      {
+        "zh": "对话侧栏常驻制作任务面板，状态、进度与重试都在一处。",
+        "en": "The chat sidebar keeps a production task panel with status, progress, and retry in one place."
+      },
+      {
+        "zh": "分镜台词可在预览里直接修改与同步，提示词中的 <d> 台词标记也能正确解析。",
+        "en": "Shot dialogue can be edited and synced in the preview, and <d> lines in prompts are parsed correctly."
+      },
+      {
+        "zh": "设置页按本机实际安装的语音与配乐模型列出清单，模型包可手动下载。",
+        "en": "Settings lists the speech and music models actually installed locally, with manual model-pack downloads."
+      },
+      {
+        "zh": "聊天任务结束后汇总本次生成的图片，可逐个或批量查看。",
+        "en": "Finished chat tasks summarize the images they generated, to review one by one or in bulk."
+      }
+    ],
+    "fixed": [
+      {
+        "zh": "修复本机语音产物下载失败、失效音色导致朗读无声的问题。",
+        "en": "Fixed local speech downloads failing and stale voices silencing narration."
+      },
+      {
+        "zh": "修复预览里清空台词后没有真正保存、Windows 升级时窗口未正常退出的问题。",
+        "en": "Fixed cleared shot dialogue not being saved and the Windows updater not closing the app properly."
+      }
+    ]
+  },
   "0.11.2": {
     "summary": {
       "zh": "新增优云智算和小米 MiMo，并可用 Nano Banana 3 生图",

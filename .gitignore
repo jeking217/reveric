@@ -90,3 +90,6 @@ site/screenshots/
 
 .wrangler/
 site/.cache/
+
+# 本地打包时下载的 VC++ 运行库（CI 自行下载）
+windows/packaging/exe/vc_redist.x64.exe
