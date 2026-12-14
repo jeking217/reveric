@@ -73,6 +73,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
     this.onNext,
     this.showNavigation = false,
     this.placeholder,
+    this.dragOffset,
   }) : path = asset.path!,
        type = asset.type,
        name = asset.name,
@@ -93,6 +94,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
     this.onNext,
     this.showNavigation = false,
     this.placeholder,
+    this.dragOffset,
   });
 
   /// 只有画面槽、没有媒体的预览：布局与普通预览完全一致，媒体区贴给定占位。
@@ -108,6 +110,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
     this.onPrevious,
     this.onNext,
     this.showNavigation = false,
+    this.dragOffset,
   }) : path = '',
        type = 'image',
        autoplay = false,
@@ -141,12 +144,27 @@ class MediaPreviewDialog extends HookConsumerWidget {
   /// 即使没有前后条目也显示切换按钮（置灰），让列表预览的位置感一致。
   final bool showNavigation;
 
+  /// 窗口相对居中的拖动位移；由外层会话持有，切片段/换历史版本时
+  /// 窗口整体重建也留在用户挪到的位置。为 null 时窗口自己记。
+  final ValueNotifier<Offset>? dragOffset;
+
   /// 必选路径解析器，避免隐式耦合全局素材库，便于画廊沙箱与测试隔离。
   final MediaPathResolver pathResolver;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final playback = ref.watch(playbackServiceProvider);
     final owner = useMemoized(() => Object().hashCode.toString(), const []);
+    // 拖动位置：没有外层会话（素材库预览）就本窗口自己记，随窗口销毁一起释放。
+    final ownDrag = useMemoized(
+      () => ValueNotifier<Offset>(Offset.zero),
+      const [],
+    );
+    useEffect(
+      () =>
+          () => ownDrag.dispose(),
+      [ownDrag],
+    );
+    final drag = dragOffset ?? ownDrag;
     final ready = useState(false);
     final failed = useState(false);
     final colors = RevericTheme.colorsOf(context);
@@ -328,6 +346,10 @@ class MediaPreviewDialog extends HookConsumerWidget {
     final stageColor = tint == null
         ? colors.surfaceDim
         : Color.alphaBlend(tint.withValues(alpha: 0.38), colors.surfaceDim);
+    // 音频没有画面，整块预览区都可以点击播放/暂停；视频同理，点留白也生效。
+    final audio = !empty && type == 'audio';
+    final tappable =
+        !empty && ready.value && !failed.value && (isVideo || audio);
     final Widget media = empty
         ? placeholder!
         : isImage
@@ -345,18 +367,15 @@ class MediaPreviewDialog extends HookConsumerWidget {
         : !ready.value
         ? const Center(child: CircularProgressIndicator())
         : isVideo
-        ? GestureDetector(
-            onTap: playback.playOrPause,
-            child: VideoPlayer(playback.player),
-          )
+        ? VideoPlayer(playback.player)
         : Center(
-            child: RevericIcon(
-              RevericIcons.play_circle_outline,
-              size: 64,
-              color: colors.accent,
+            // 音频只有一条声音：中间给播放/暂停，图标跟着播放器状态走。
+            child: _AudioToggle(
+              player: playback.player,
+              onToggle: () => unawaited(playback.playOrPause()),
             ),
           );
-    return Dialog(
+    final dialog = Dialog(
       child: SizedBox(
         width: stageWidth + RevericSpacing.x2l * 2 + detailGutter,
         child: DialogFeedback.intrinsic(
@@ -446,76 +465,106 @@ class MediaPreviewDialog extends HookConsumerWidget {
               }
             }
 
+            // 拖标题栏挪窗口：整行都能抓，关闭键自己吃点击不受影响；
+            // 限制窗口中心留在屏幕内，拖出去还能抓回来。
+            void dragBy(Offset delta) {
+              final screen = MediaQuery.sizeOf(context);
+              final limitX = math.max(0.0, screen.width / 2 - 120);
+              final limitY = math.max(0.0, screen.height / 2 - 120);
+              drag.value = Offset(
+                (drag.value.dx + delta.dx).clamp(-limitX, limitX),
+                (drag.value.dy + delta.dy).clamp(-limitY, limitY),
+              );
+            }
+
             // 标题与关闭键横跨整行：右侧挂详情面板时不会被挤到中间。
-            final header = Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    name,
-                    style: typo.uiSemibold,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+            final header = MouseRegion(
+              cursor: SystemMouseCursors.move,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onPanUpdate: (details) => dragBy(details.delta),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: typo.uiSemibold,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: RevericSpacing.sm),
+                    RevericIconButton(
+                      icon: RevericIcons.close,
+                      tooltip: context.t(LocaleKeys.commonClose),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: RevericSpacing.sm),
-                RevericIconButton(
-                  icon: RevericIcons.close,
-                  tooltip: context.t(LocaleKeys.commonClose),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
+              ),
             );
             final mediaColumn = Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 GestureDetector(
+                  // 音频没有画面、视频点留白也算：整块预览区都能播放/暂停。
+                  onTap: tappable
+                      ? () => unawaited(playback.playOrPause())
+                      : null,
                   onSecondaryTapDown: isImage
                       ? (details) => openCopyMenu(details.globalPosition)
                       : null,
                   // 舞台尺寸固定（分镜视频那一套），画面按自身比例在其中居中：
                   // 整块舞台带边框与底色，图片（视频取首帧）有主色时染成主色，
                   // 取不到就是默认深色，两侧留白始终是舞台底色而不是窗口白底。
-                  child: SizedBox(
-                    height: stageHeight,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 240),
-                      curve: Curves.easeOutCubic,
-                      decoration: BoxDecoration(
-                        color: stageColor,
-                        borderRadius: BorderRadius.circular(RevericRadius.x2l),
-                        border: Border.all(color: colors.border),
-                      ),
-                      // 没有播放控制条的预览（图片）把前后切换浮在舞台角上，
-                      // 不额外占高度，舞台才能撑满和右侧面板对齐。
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Center(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                RevericRadius.large,
-                              ),
-                              child: SizedBox(
-                                width: mediaWidth,
-                                height: mediaHeight,
-                                child: media,
-                              ),
-                            ),
+                  child: MouseRegion(
+                    cursor: tappable
+                        ? SystemMouseCursors.click
+                        : MouseCursor.defer,
+                    child: SizedBox(
+                      height: stageHeight,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        decoration: BoxDecoration(
+                          color: stageColor,
+                          borderRadius: BorderRadius.circular(
+                            RevericRadius.x2l,
                           ),
-                          if (!inlineControls &&
-                              !empty &&
-                              !ready.value &&
-                              hasNavigation)
-                            Positioned(
-                              right: RevericSpacing.sm,
-                              bottom: RevericSpacing.sm,
-                              child: _StageNavigation(
-                                onPrevious: onPrevious,
-                                onNext: onNext,
+                          border: Border.all(color: colors.border),
+                        ),
+                        // 没有播放控制条的预览（图片）把前后切换浮在舞台角上，
+                        // 不额外占高度，舞台才能撑满和右侧面板对齐。
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Center(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  RevericRadius.large,
+                                ),
+                                child: SizedBox(
+                                  width: mediaWidth,
+                                  height: mediaHeight,
+                                  child: media,
+                                ),
                               ),
                             ),
-                        ],
+                            if (!inlineControls &&
+                                !empty &&
+                                !ready.value &&
+                                hasNavigation)
+                              Positioned(
+                                right: RevericSpacing.sm,
+                                bottom: RevericSpacing.sm,
+                                child: _StageNavigation(
+                                  onPrevious: onPrevious,
+                                  onNext: onNext,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -649,6 +698,54 @@ class MediaPreviewDialog extends HookConsumerWidget {
               child: Focus(autofocus: true, child: content),
             );
           },
+        ),
+      ),
+    );
+    // 拖动只重绘位移这一层：播放器与右侧面板不跟着重建，挪窗不卡。
+    return ValueListenableBuilder<Offset>(
+      valueListenable: drag,
+      builder: (context, offset, child) =>
+          Transform.translate(offset: offset, child: child),
+      child: dialog,
+    );
+  }
+}
+
+/// 音频预览中央的播放/暂停：图标只看播放器状态，点击由预览区统一处理。
+class _AudioToggle extends HookWidget {
+  const _AudioToggle({required this.player, required this.onToggle});
+  final VideoPlayerController player;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = useValueListenable(player);
+    final colors = RevericTheme.colorsOf(context);
+    final playing = value.isPlaying;
+    return GestureDetector(
+      onTap: onToggle,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Container(
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            // 半透明页面底色：主题色舞台偏深时，深色图标也能看清。
+            color: colors.surface.withValues(alpha: 0.7),
+            border: Border.all(color: colors.accent, width: 2),
+          ),
+          child: Center(
+            // 三角形视觉重心偏左，未播放时右移几像素才落在圆心。
+            child: Padding(
+              padding: EdgeInsets.only(left: playing ? 0 : 3),
+              child: RevericIcon(
+                playing ? RevericIcons.pause : RevericIcons.play_arrow,
+                size: 34,
+                color: colors.accent,
+              ),
+            ),
+          ),
         ),
       ),
     );

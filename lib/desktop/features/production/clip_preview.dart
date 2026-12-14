@@ -105,6 +105,9 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
   /// 订阅当前片段行：重新生成完成后 adoptedAssetId 变化，预览直接换新素材。
   StreamSubscription<ProductionClipRow?>? _clipWatch;
 
+  /// 拖动后的窗口位置：整个预览会话共用一个，切片段、换历史版本都不跳回中心。
+  final ValueNotifier<Offset> _dragOffset = ValueNotifier(Offset.zero);
+
   @override
   void initState() {
     super.initState();
@@ -114,6 +117,7 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
   @override
   void dispose() {
     unawaited(_clipWatch?.cancel());
+    _dragOffset.dispose();
     super.dispose();
   }
 
@@ -314,6 +318,7 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
             showNavigation: true,
             onPrevious: onPrevious,
             onNext: onNext,
+            dragOffset: _dragOffset,
           );
         }
         return MediaPreviewDialog.file(
@@ -329,6 +334,7 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
           showNavigation: true,
           onPrevious: onPrevious,
           onNext: onNext,
+          dragOffset: _dragOffset,
         );
       },
     );
