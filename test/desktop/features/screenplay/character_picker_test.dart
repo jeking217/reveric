@@ -209,6 +209,7 @@ Widget _wrap(Widget child) {
 
 CharacterProfile _character({required String id, required String name}) {
   return CharacterProfile(
+    voiceLanguage: '',
     id: id,
     name: name,
     role: 'supporting',

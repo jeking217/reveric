@@ -350,6 +350,7 @@ void main() {
     final builder = ChatPromptBuilder();
     final context = builder.buildCharacterContext([
       CharacterProfile(
+        voiceLanguage: '',
         id: 'character_1',
         name: '陈峰',
         role: characterRoleAntagonist,

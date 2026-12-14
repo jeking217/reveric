@@ -182,6 +182,8 @@ String? changeFieldLabel(
       'aliases' => LocaleKeys.workspaceCharacterAliasesLabel,
       'behavior_tags' => LocaleKeys.workspaceCharacterBehaviorTagsLabel,
       'current_state' => LocaleKeys.workspaceCharacterCurrentStateLabel,
+      'voice_language' => LocaleKeys.workspaceCharacterVoiceLanguageLabel,
+      'voices' => LocaleKeys.workspaceCharacterVoiceReferenceLabel,
       _ => null,
     };
     if (specific != null) {

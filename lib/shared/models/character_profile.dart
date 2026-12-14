@@ -53,6 +53,14 @@ extension CharacterProfileX on CharacterProfile {
   String get normalizedRole =>
       characterRoles.contains(role) ? role : characterRoleSupporting;
 
+  /// 说话语言与口音，去空白；空串表示未设定。
+  String get normalizedVoiceLanguage => voiceLanguage.trim();
+
+  bool get hasVoiceLanguage => normalizedVoiceLanguage.isNotEmpty;
+
+  /// 视频生成可直接参考的音色：登记过参考音的才有声线可用。
+  List<CharacterVoice> get usableVoices => voices ?? const <CharacterVoice>[];
+
   String get normalizedGender =>
       characterGenders.contains(gender) ? gender : characterGenderUnknown;
 

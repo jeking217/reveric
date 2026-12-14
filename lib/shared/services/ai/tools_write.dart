@@ -827,6 +827,12 @@ mixin _AiToolManagerWriteMixin
             (fields['voices'] as List).map(CharacterVoice.fromJson).toList(),
           );
         }
+        if (changedFields.contains('voice_language')) {
+          await (await _productionStyleService()).setCharacterVoiceLanguage(
+            id,
+            fields['voice_language'] as String? ?? '',
+          );
+        }
         if (changedFields.contains('tags')) {
           await _contentService.updateCharacterTags(
             entryId: id,
@@ -839,6 +845,7 @@ mixin _AiToolManagerWriteMixin
               if (name != 'avatar_asset_id' &&
                   name != 'tags' &&
                   name != 'voices' &&
+                  name != 'voice_language' &&
                   changedFields.contains(name))
                 WorkingTextChangeRequest(
                   resourcePath: 'characters/$id/$name',

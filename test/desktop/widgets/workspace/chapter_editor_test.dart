@@ -674,6 +674,7 @@ List<double> _focusLineBottoms(WidgetTester tester) {
 }
 
 CharacterProfile _character(String name) => CharacterProfile(
+  voiceLanguage: '',
   id: 'character_1',
   name: name,
   role: 'protagonist',

@@ -112,6 +112,7 @@ CharacterProfile _character({
   List<String> tags = const [],
 }) {
   return CharacterProfile(
+    voiceLanguage: '',
     id: id,
     name: name,
     role: 'supporting',

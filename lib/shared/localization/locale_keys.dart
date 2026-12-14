@@ -497,6 +497,13 @@ abstract final class LocaleKeys {
   static const productionVoicesManage = 'screenplay.production.voicesManage';
   static const productionVoicesHint = 'screenplay.production.voicesHint';
   static const productionVoicesEmpty = 'screenplay.production.voicesEmpty';
+  static const productionVoicesLanguage =
+      'screenplay.production.voicesLanguage';
+  static const productionVoicesLanguageUnset =
+      'screenplay.production.voicesLanguageUnset';
+  static const productionVoicesDefault = 'screenplay.production.voicesDefault';
+  static const productionVoicesSetDefault =
+      'screenplay.production.voicesSetDefault';
   static const productionVoiceMode = 'screenplay.production.voiceMode';
   static const productionSubjectProfile =
       'screenplay.production.subjectProfile';
@@ -6128,6 +6135,25 @@ abstract final class LocaleKeys {
       'workspace.character_section_outward';
   static const workspaceCharacterSectionOutwardHint =
       'workspace.character_section_outward_hint';
+  static const workspaceCharacterVoiceLabel = 'workspace.character_voice_label';
+  static const workspaceCharacterVoiceLanguageLabel =
+      'workspace.character_voice_language_label';
+  static const workspaceCharacterVoiceLanguageHint =
+      'workspace.character_voice_language_hint';
+  static const workspaceCharacterVoiceReferenceLabel =
+      'workspace.character_voice_reference_label';
+  static const workspaceCharacterVoiceReferenceHint =
+      'workspace.character_voice_reference_hint';
+  static const workspaceCharacterVoiceReferenceEmpty =
+      'workspace.character_voice_reference_empty';
+  static const workspaceCharacterVoiceDefault =
+      'workspace.character_voice_default';
+  static const workspaceCharacterVoiceManage =
+      'workspace.character_voice_manage';
+  static const workspaceCharacterVoiceSaveFailed =
+      'workspace.character_voice_save_failed';
+  static const workspaceCharacterVoiceCreating =
+      'workspace.character_voice_creating';
   static const workspaceCharacterSectionPsyche =
       'workspace.character_section_psyche';
   static const workspaceCharacterSectionPsycheHint =

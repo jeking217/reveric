@@ -52,6 +52,7 @@ import '../../../shared/widgets/name_assistant_button.dart';
 import '../../../third/form/flutter_hook_form.dart';
 import '../agent_management/ai_providers_page.dart';
 import 'chapter_list_dropdown.dart';
+import 'character_voice_card.dart';
 import '../../../shared/components/reveric_dialog.dart';
 import '../../../shared/components/reveric_button.dart';
 import '../../../shared/widgets/media_asset_image.dart';
@@ -636,7 +637,21 @@ class CharacterProfileEditor extends HookConsumerWidget {
                           CharacterProfileSectionId.outward,
                         ),
                         section: characterProfileSections[3],
-                        child: _OutwardSection(session: session, prose: prose),
+                        child: _OutwardSection(
+                          session: session,
+                          prose: prose,
+                          voiceCard:
+                              novel == null || currentDatabasePath == null
+                              ? null
+                              : CharacterVoiceCard(
+                                  key: ValueKey(
+                                    'character-voice-${selectedItemId ?? 'new'}',
+                                  ),
+                                  databasePath: currentDatabasePath,
+                                  novelId: novel!.id,
+                                  characterId: selectedItemId,
+                                ),
+                        ),
                       ),
                       _CharacterSectionShell(
                         sectionKey: spy.keyOf(CharacterProfileSectionId.psyche),
@@ -2481,17 +2496,33 @@ class _BiographySection extends StatelessWidget {
 }
 
 class _OutwardSection extends StatelessWidget {
-  const _OutwardSection({required this.session, required this.prose});
+  const _OutwardSection({
+    required this.session,
+    required this.prose,
+    this.voiceCard,
+  });
 
   final CharacterProfileEditorSession session;
   final _ProseStyle prose;
 
+  /// 声音与语言：参考音与口音是生成视频时直接读取的配置。
+  final Widget? voiceCard;
+
   @override
   Widget build(BuildContext context) {
-    return _CharacterProse(
-      session: session,
-      field: CharacterProfileEditFields.description,
-      prose: prose,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _CharacterProse(
+          session: session,
+          field: CharacterProfileEditFields.description,
+          prose: prose,
+        ),
+        if (voiceCard != null) ...[
+          const SizedBox(height: RevericSpacing.x3l),
+          voiceCard!,
+        ],
+      ],
     );
   }
 }

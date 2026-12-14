@@ -9,6 +9,7 @@ import 'dart:io';
 import '../../database/novel_content_database.dart';
 import '../../logger/app_logger.dart';
 import '../../models/ai_provider.dart';
+import '../../models/character_profile.dart';
 import '../../models/provider_model.dart';
 import '../../models/storyboard/prompt.dart';
 import '../../models/video/request.dart';
@@ -147,6 +148,31 @@ class ResolvedProductionInput {
   String get id => input.id;
 }
 
+/// 一个视频输入上选用的参考音：谁在说话、用哪种语言与口音。
+///
+/// 只在提示词里点名用，不参与素材上传；语言为空表示人物没有登记过。
+class ProductionVoiceCast {
+  const ProductionVoiceCast({this.characterName = '', this.language = ''});
+
+  /// 说话角色的称呼；取不到时留空，提示词改用「说话角色」。
+  final String characterName;
+
+  /// 说话的语言与口音（如「成都话（川味普通话）」）。
+  final String language;
+}
+
+/// 参与参考音配音的一个输入：图片槽 + 音频槽，以及角色与语言。
+typedef _VoiceSlot = ({
+  String? imageSlot,
+  String audioSlot,
+  String name,
+  String language,
+});
+
+/// 参考音对应的角色称呼；没有登记时用兜底文案，避免提示词出现空名字。
+String _voiceName(_VoiceSlot? voice, String fallback) =>
+    voice?.name.isNotEmpty ?? false ? voice!.name : fallback;
+
 List<VideoReferenceSlot> productionSlots(
   VideoProtocol? protocol,
   List<ResolvedProductionInput> inputs, {
@@ -219,6 +245,7 @@ VideoRequest compileProductionPrompt(
   VideoRequest raw,
   List<ResolvedProductionInput> inputs, {
   Map<String, String> textInputs = const {},
+  Map<String, ProductionVoiceCast> voiceCast = const {},
 }) {
   final parsed = StoryboardPrompt.parse(raw.prompt);
   final model = resolveVideoModel(provider, raw.modelId);
@@ -263,6 +290,7 @@ VideoRequest compileProductionPrompt(
         },
   ];
   final voiceInstructions = <String>[];
+  final voices = <_VoiceSlot>[];
   for (final input in inputs) {
     if (input.input.voiceAssetId == null) {
       continue;
@@ -274,17 +302,35 @@ VideoRequest compileProductionPrompt(
     if (audioSlot == null) {
       throw const StoryboardException('invalid_reference');
     }
+    final cast = voiceCast[input.id];
+    final language = cast?.language.trim() ?? '';
+    voices.add((
+      imageSlot: imageSlot.slot,
+      audioSlot: audioSlot.slot,
+      name: cast?.characterName.trim() ?? '',
+      language: language,
+    ));
     voiceInstructions.add(
-      '${imageSlot.slot} 中的角色使用 ${audioSlot.slot} 的音色。参考音频仅提供声线，台词与情绪以本次提示词为准。',
+      '${imageSlot.slot} 中的角色使用 ${audioSlot.slot} 的音色'
+      '${language.isEmpty ? '' : '，说话语言与口音为「$language」'}。'
+      '参考音频仅提供声线，台词与情绪以本次提示词为准。',
     );
   }
+  // FreeVideo 的参考生成（任务 ref2va）认六段式：参考素材不写进 subject_definitions 与
+  // retention_analysis，模型就只把它当普通素材，参考音的声线基本不起作用。
+  final referenceText =
+      provider.type == AiProviderType.freevideo.name &&
+          raw.mode == VideoMode.reference
+      ? _freeVideoReferenceSections(text, slots, voices)
+      : text;
   final defaults = model?.requestDefaults;
   return VideoRequest(
     modelId: raw.modelId,
     prompt: [
-      text,
+      referenceText,
       ...frameInstructions,
-      ...voiceInstructions,
+      // 六段式里参考音已经在 retention_analysis 点名，不再追加中文声明。
+      if (identical(referenceText, text)) ...voiceInstructions,
     ].where((s) => s.isNotEmpty).join('\n'),
     mode: raw.mode,
     resolution: raw.resolution,
@@ -298,6 +344,101 @@ VideoRequest compileProductionPrompt(
     ),
     referenceSlots: slots,
   );
+}
+
+/// FreeVideo 参考生成（任务 ref2va）要求六段式，参考素材要在 subject_definitions 与
+/// retention_analysis 里逐条点名，声线参考才有约束力。这里只重写结构，不改脚本措辞。
+///
+/// 脚本不是基础格式（没有 integrated_multimodal_description / overall_soundscape）
+/// 或没有音频参考时原样返回，交给模型自己理解。
+String _freeVideoReferenceSections(
+  String text,
+  List<VideoReferenceSlot> slots,
+  List<_VoiceSlot> voices,
+) {
+  const head = 'integrated_multimodal_description:';
+  const tail = '\n\noverall_soundscape:';
+  final tailAt = text.indexOf(tail);
+  final pictures = slots
+      .where((slot) => slot.role == VideoInputRole.reference_image)
+      .toList();
+  final audio = slots
+      .where((slot) => slot.role == VideoInputRole.reference_audio)
+      .toList();
+  if (!text.startsWith(head) || tailAt < 0 || audio.isEmpty) {
+    return text;
+  }
+  final body = text.substring(head.length, tailAt).trim();
+  final rest = text.substring(tailAt);
+  final voiceAt = {for (final voice in voices) voice.audioSlot: voice};
+
+  var rewritten = body;
+  for (final (index, slot) in pictures.indexed) {
+    rewritten = rewritten.replaceAll(slot.slot, '<Picture ${index + 1}>');
+  }
+  for (final (index, slot) in audio.indexed) {
+    rewritten = rewritten.replaceAll(slot.slot, '<Audio ${index + 1}>');
+  }
+
+  /// 这张参考图上选用的参考音。
+  _VoiceSlot? voiceOfPicture(int index) {
+    final slot = pictures[index].slot;
+    return voices.where((voice) => voice.imageSlot == slot).firstOrNull;
+  }
+
+  /// 音频参考绑定的画面主体；说话角色不入画时为 null。
+  String? subjectOfAudio(int index) {
+    final imageSlot = voiceAt[audio[index].slot]?.imageSlot;
+    final at = imageSlot == null
+        ? -1
+        : pictures.indexWhere((slot) => slot.slot == imageSlot);
+    return at < 0 ? null : '<Subject ${at + 1}>';
+  }
+
+  /// 引擎的 ref2va 约定：主体 <Subject N>、画面 <Picture N>、声线 <Audio N>。
+  final definitions = <String>[
+    for (final (index, _) in pictures.indexed)
+      '<Subject ${index + 1}> is ${_voiceName(voiceOfPicture(index), 'the subject')}: '
+          'kept from <Picture ${index + 1}>. <Picture ${index + 1}> shows its '
+          'appearance'
+          '${switch (audio.indexWhere((slot) => slot.slot == voiceOfPicture(index)?.audioSlot)) {
+            final at when at >= 0 => '; <Audio ${at + 1}> is its voice',
+            _ => '',
+          }}.',
+    for (final (index, _) in audio.indexed)
+      if (subjectOfAudio(index) == null)
+        '<Audio ${index + 1}> is the voice of '
+            '${_voiceName(voiceAt[audio[index].slot], 'the speaker')}: a voice '
+            'sample only, the speaker is not shown in the picture.',
+  ];
+  final retention = <String>[
+    for (final (index, _) in pictures.indexed)
+      '<Subject ${index + 1}> (appears in all shots): fully_preserved - identity, '
+          'hair, clothing and accessories are kept exactly as in '
+          '<Picture ${index + 1}>.',
+    for (final (index, _) in audio.indexed)
+      '<Audio ${index + 1}>: reference - the target references the voice timbre of '
+          '<Audio ${index + 1}> for ${subjectOfAudio(index) ?? 'the speaker'}\'s '
+          'lines'
+          '${switch (voiceAt[audio[index].slot]?.language) {
+            final language? when language.isNotEmpty => ', all of them spoken in 「$language」',
+            _ => '',
+          }}.',
+  ];
+  final opening = rewritten
+      .split('\n')
+      .first
+      .replaceFirst(RegExp(r'^\[Shot \d+\](?: At [\d:.]+,)?\s*'), '');
+  final summary = opening.length <= 240
+      ? opening
+      : '${opening.substring(0, 240).trimRight()}…';
+  return [
+        'subject_definitions:\n${definitions.join('\n')}',
+        'summary:\n[reference generation + audio reference] $summary',
+        'retention_analysis:\n${retention.join('\n')}',
+        'detailed_description:\n$rewritten',
+      ].join('\n\n') +
+      rest;
 }
 
 class ProductionPreview {
@@ -455,6 +596,17 @@ class ProductionGenerateOrchestrator {
         ),
       );
     }
+    final voiceCast = <String, ProductionVoiceCast>{};
+    for (final input in ordered.where((i) => i.input.voiceAssetId != null)) {
+      final character = await service.inputCharacter(input.input);
+      if (character == null) {
+        continue;
+      }
+      voiceCast[input.id] = ProductionVoiceCast(
+        characterName: character.name,
+        language: character.normalizedVoiceLanguage,
+      );
+    }
     final compiled = compileProductionPrompt(
       provider,
       VideoRequest(
@@ -479,6 +631,7 @@ class ProductionGenerateOrchestrator {
       ),
       ordered,
       textInputs: textInputs,
+      voiceCast: voiceCast,
     );
     final style = await service.effectiveStyle(shot);
     final request = compiled.withPrompt(

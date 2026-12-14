@@ -486,6 +486,11 @@ class CharacterProfiles extends Table {
   TextColumn get voices =>
       text().map(const CharacterVoiceListConverter()).nullable()();
 
+  /// 角色说话的语言与口音（如「普通话」「成都话（川味普通话）」「英语」）。
+  ///
+  /// 供分镜提示词与配音对齐同一口音，不参与剧情语义；空串表示未设定。
+  TextColumn get voiceLanguage => text().withDefault(const Constant(''))();
+
   /// 角色身份/称号
   TextColumn get identity => text().withDefault(const Constant(''))();
 
@@ -1725,7 +1730,7 @@ class NovelContentDatabase extends _$NovelContentDatabase {
 
   late final chapterDao = ChapterDao(this);
 
-  static const currentSchemaVersion = 5;
+  static const currentSchemaVersion = 6;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -1750,6 +1755,12 @@ class NovelContentDatabase extends _$NovelContentDatabase {
       if (from < 5) {
         await migrator.createTable(productionClipIssues);
         await createProductionClipIssuesIndex(migrator.database);
+      }
+      if (from < 6) {
+        await migrator.addColumnIfMissing(
+          characterProfiles,
+          characterProfiles.voiceLanguage,
+        );
       }
     },
     onCreate: (migrator) async {

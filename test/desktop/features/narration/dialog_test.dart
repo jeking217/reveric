@@ -319,6 +319,7 @@ void main() {
 CharacterProfile _character() {
   final now = DateTime.fromMillisecondsSinceEpoch(0);
   return CharacterProfile(
+    voiceLanguage: '',
     id: 'lin',
     name: '林澈',
     role: '',

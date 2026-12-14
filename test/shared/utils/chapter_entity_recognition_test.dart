@@ -7,6 +7,7 @@ import 'package:reveric/shared/utils/chapter_entity_recognition.dart';
 CharacterProfile _character(String id, String name) {
   final now = DateTime.fromMillisecondsSinceEpoch(0);
   return CharacterProfile(
+    voiceLanguage: '',
     id: id,
     name: name,
     role: characterRoleSupporting,

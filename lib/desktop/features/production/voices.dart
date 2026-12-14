@@ -23,6 +23,7 @@ import '../../../shared/components/reveric_placeholder.dart';
 import '../../../shared/database/app_database.dart' show AssetRow;
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
+import '../../../shared/models/character_profile.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/services/production/voices.dart';
 import '../../../shared/theme/theme.dart';
@@ -110,6 +111,18 @@ class ProductionVoicesDialog extends HookWidget {
                     context.t(LocaleKeys.productionVoicesHint),
                     style: typo.uiSmall.copyWith(color: colors.textMuted),
                   ),
+                  const SizedBox(height: RevericSpacing.xs),
+                  Text(
+                    character.data!.hasVoiceLanguage
+                        ? context.t(
+                            LocaleKeys.productionVoicesLanguage,
+                            namedArgs: {
+                              'value': character.data!.normalizedVoiceLanguage,
+                            },
+                          )
+                        : context.t(LocaleKeys.productionVoicesLanguageUnset),
+                    style: typo.uiTiny.copyWith(color: colors.textMuted),
+                  ),
                   const SizedBox(height: RevericSpacing.md),
                   if (voices.isEmpty)
                     Padding(
@@ -121,12 +134,15 @@ class ProductionVoicesDialog extends HookWidget {
                         title: context.t(LocaleKeys.productionVoicesEmpty),
                       ),
                     ),
-                  for (final voice in voices)
+                  for (final (index, voice) in voices.indexed)
                     ProductionVoiceRow(
                       key: ValueKey('voice-${voice.assetId}'),
                       name: voice.name.isEmpty
                           ? context.t(LocaleKeys.commonUntitled)
                           : voice.name,
+                      detail: index == 0
+                          ? context.t(LocaleKeys.productionVoicesDefault)
+                          : null,
                       playing: preview.playing == voice.assetId,
                       onPlay: () => productionRun(
                         context,
@@ -144,6 +160,21 @@ class ProductionVoicesDialog extends HookWidget {
                         }),
                       ),
                       trailing: [
+                        if (index > 0)
+                          RevericIconButton(
+                            icon: RevericIcons.star,
+                            tooltip: context.t(
+                              LocaleKeys.productionVoicesSetDefault,
+                            ),
+                            onPressed: busy.value
+                                ? null
+                                : () => run(
+                                    () => service.promoteCharacterVoice(
+                                      characterId,
+                                      voice.assetId,
+                                    ),
+                                  ),
+                          ),
                         RevericIconButton(
                           icon: RevericIcons.edit_outlined,
                           tooltip: context.t(LocaleKeys.commonRename),

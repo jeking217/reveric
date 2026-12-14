@@ -149,6 +149,18 @@ class $CharacterProfilesTable extends CharacterProfiles
       ).withConverter<List<CharacterVoice>?>(
         $CharacterProfilesTable.$convertervoicesn,
       );
+  static const VerificationMeta _voiceLanguageMeta = const VerificationMeta(
+    'voiceLanguage',
+  );
+  @override
+  late final GeneratedColumn<String> voiceLanguage = GeneratedColumn<String>(
+    'voice_language',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _identityMeta = const VerificationMeta(
     'identity',
   );
@@ -296,6 +308,7 @@ class $CharacterProfilesTable extends CharacterProfiles
     avatarAssetId,
     photos,
     voices,
+    voiceLanguage,
     identity,
     age,
     motivation,
@@ -381,6 +394,15 @@ class $CharacterProfilesTable extends CharacterProfiles
         avatarAssetId.isAcceptableOrUnknown(
           data['avatar_asset_id']!,
           _avatarAssetIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('voice_language')) {
+      context.handle(
+        _voiceLanguageMeta,
+        voiceLanguage.isAcceptableOrUnknown(
+          data['voice_language']!,
+          _voiceLanguageMeta,
         ),
       );
     }
@@ -519,6 +541,10 @@ class $CharacterProfilesTable extends CharacterProfiles
           data['${effectivePrefix}voices'],
         ),
       ),
+      voiceLanguage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}voice_language'],
+      )!,
       identity: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}identity'],
@@ -625,6 +651,11 @@ class CharacterProfile extends DataClass
   /// 角色跨集共用的参考音频及名称。
   final List<CharacterVoice>? voices;
 
+  /// 角色说话的语言与口音（如「普通话」「成都话（川味普通话）」「英语」）。
+  ///
+  /// 供分镜提示词与配音对齐同一口音，不参与剧情语义；空串表示未设定。
+  final String voiceLanguage;
+
   /// 角色身份/称号
   final String identity;
 
@@ -663,6 +694,7 @@ class CharacterProfile extends DataClass
     this.avatarAssetId,
     this.photos,
     this.voices,
+    required this.voiceLanguage,
     required this.identity,
     required this.age,
     required this.motivation,
@@ -709,6 +741,7 @@ class CharacterProfile extends DataClass
         $CharacterProfilesTable.$convertervoicesn.toSql(voices),
       );
     }
+    map['voice_language'] = Variable<String>(voiceLanguage);
     map['identity'] = Variable<String>(identity);
     map['age'] = Variable<String>(age);
     map['motivation'] = Variable<String>(motivation);
@@ -750,6 +783,7 @@ class CharacterProfile extends DataClass
       voices: voices == null && nullToAbsent
           ? const Value.absent()
           : Value(voices),
+      voiceLanguage: Value(voiceLanguage),
       identity: Value(identity),
       age: Value(age),
       motivation: Value(motivation),
@@ -789,6 +823,7 @@ class CharacterProfile extends DataClass
       voices: $CharacterProfilesTable.$convertervoicesn.fromJson(
         serializer.fromJson<List<Object?>?>(json['voices']),
       ),
+      voiceLanguage: serializer.fromJson<String>(json['voiceLanguage']),
       identity: serializer.fromJson<String>(json['identity']),
       age: serializer.fromJson<String>(json['age']),
       motivation: serializer.fromJson<String>(json['motivation']),
@@ -827,6 +862,7 @@ class CharacterProfile extends DataClass
       'voices': serializer.toJson<List<Object?>?>(
         $CharacterProfilesTable.$convertervoicesn.toJson(voices),
       ),
+      'voiceLanguage': serializer.toJson<String>(voiceLanguage),
       'identity': serializer.toJson<String>(identity),
       'age': serializer.toJson<String>(age),
       'motivation': serializer.toJson<String>(motivation),
@@ -857,6 +893,7 @@ class CharacterProfile extends DataClass
     Value<String?> avatarAssetId = const Value.absent(),
     Value<List<SubjectPhoto>?> photos = const Value.absent(),
     Value<List<CharacterVoice>?> voices = const Value.absent(),
+    String? voiceLanguage,
     String? identity,
     String? age,
     String? motivation,
@@ -884,6 +921,7 @@ class CharacterProfile extends DataClass
         : this.avatarAssetId,
     photos: photos.present ? photos.value : this.photos,
     voices: voices.present ? voices.value : this.voices,
+    voiceLanguage: voiceLanguage ?? this.voiceLanguage,
     identity: identity ?? this.identity,
     age: age ?? this.age,
     motivation: motivation ?? this.motivation,
@@ -921,6 +959,9 @@ class CharacterProfile extends DataClass
           : this.avatarAssetId,
       photos: data.photos.present ? data.photos.value : this.photos,
       voices: data.voices.present ? data.voices.value : this.voices,
+      voiceLanguage: data.voiceLanguage.present
+          ? data.voiceLanguage.value
+          : this.voiceLanguage,
       identity: data.identity.present ? data.identity.value : this.identity,
       age: data.age.present ? data.age.value : this.age,
       motivation: data.motivation.present
@@ -959,6 +1000,7 @@ class CharacterProfile extends DataClass
           ..write('avatarAssetId: $avatarAssetId, ')
           ..write('photos: $photos, ')
           ..write('voices: $voices, ')
+          ..write('voiceLanguage: $voiceLanguage, ')
           ..write('identity: $identity, ')
           ..write('age: $age, ')
           ..write('motivation: $motivation, ')
@@ -989,6 +1031,7 @@ class CharacterProfile extends DataClass
     avatarAssetId,
     photos,
     voices,
+    voiceLanguage,
     identity,
     age,
     motivation,
@@ -1018,6 +1061,7 @@ class CharacterProfile extends DataClass
           other.avatarAssetId == this.avatarAssetId &&
           other.photos == this.photos &&
           other.voices == this.voices &&
+          other.voiceLanguage == this.voiceLanguage &&
           other.identity == this.identity &&
           other.age == this.age &&
           other.motivation == this.motivation &&
@@ -1045,6 +1089,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
   final Value<String?> avatarAssetId;
   final Value<List<SubjectPhoto>?> photos;
   final Value<List<CharacterVoice>?> voices;
+  final Value<String> voiceLanguage;
   final Value<String> identity;
   final Value<String> age;
   final Value<String> motivation;
@@ -1071,6 +1116,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
     this.avatarAssetId = const Value.absent(),
     this.photos = const Value.absent(),
     this.voices = const Value.absent(),
+    this.voiceLanguage = const Value.absent(),
     this.identity = const Value.absent(),
     this.age = const Value.absent(),
     this.motivation = const Value.absent(),
@@ -1098,6 +1144,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
     this.avatarAssetId = const Value.absent(),
     this.photos = const Value.absent(),
     this.voices = const Value.absent(),
+    this.voiceLanguage = const Value.absent(),
     this.identity = const Value.absent(),
     this.age = const Value.absent(),
     this.motivation = const Value.absent(),
@@ -1126,6 +1173,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
     Expression<String>? avatarAssetId,
     Expression<String>? photos,
     Expression<String>? voices,
+    Expression<String>? voiceLanguage,
     Expression<String>? identity,
     Expression<String>? age,
     Expression<String>? motivation,
@@ -1153,6 +1201,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
       if (avatarAssetId != null) 'avatar_asset_id': avatarAssetId,
       if (photos != null) 'photos': photos,
       if (voices != null) 'voices': voices,
+      if (voiceLanguage != null) 'voice_language': voiceLanguage,
       if (identity != null) 'identity': identity,
       if (age != null) 'age': age,
       if (motivation != null) 'motivation': motivation,
@@ -1183,6 +1232,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
     Value<String?>? avatarAssetId,
     Value<List<SubjectPhoto>?>? photos,
     Value<List<CharacterVoice>?>? voices,
+    Value<String>? voiceLanguage,
     Value<String>? identity,
     Value<String>? age,
     Value<String>? motivation,
@@ -1210,6 +1260,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
       avatarAssetId: avatarAssetId ?? this.avatarAssetId,
       photos: photos ?? this.photos,
       voices: voices ?? this.voices,
+      voiceLanguage: voiceLanguage ?? this.voiceLanguage,
       identity: identity ?? this.identity,
       age: age ?? this.age,
       motivation: motivation ?? this.motivation,
@@ -1275,6 +1326,9 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
         $CharacterProfilesTable.$convertervoicesn.toSql(voices.value),
       );
     }
+    if (voiceLanguage.present) {
+      map['voice_language'] = Variable<String>(voiceLanguage.value);
+    }
     if (identity.present) {
       map['identity'] = Variable<String>(identity.value);
     }
@@ -1336,6 +1390,7 @@ class CharacterProfilesCompanion extends UpdateCompanion<CharacterProfile> {
           ..write('avatarAssetId: $avatarAssetId, ')
           ..write('photos: $photos, ')
           ..write('voices: $voices, ')
+          ..write('voiceLanguage: $voiceLanguage, ')
           ..write('identity: $identity, ')
           ..write('age: $age, ')
           ..write('motivation: $motivation, ')
@@ -24888,6 +24943,7 @@ typedef $$CharacterProfilesTableCreateCompanionBuilder =
       Value<String?> avatarAssetId,
       Value<List<SubjectPhoto>?> photos,
       Value<List<CharacterVoice>?> voices,
+      Value<String> voiceLanguage,
       Value<String> identity,
       Value<String> age,
       Value<String> motivation,
@@ -24916,6 +24972,7 @@ typedef $$CharacterProfilesTableUpdateCompanionBuilder =
       Value<String?> avatarAssetId,
       Value<List<SubjectPhoto>?> photos,
       Value<List<CharacterVoice>?> voices,
+      Value<String> voiceLanguage,
       Value<String> identity,
       Value<String> age,
       Value<String> motivation,
@@ -25014,6 +25071,11 @@ class $$CharacterProfilesTableFilterComposer
   get voices => $composableBuilder(
     column: $table.voices,
     builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get voiceLanguage => $composableBuilder(
+    column: $table.voiceLanguage,
+    builder: (column) => ColumnFilters(column),
   );
 
   ColumnFilters<String> get identity => $composableBuilder(
@@ -25151,6 +25213,11 @@ class $$CharacterProfilesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get voiceLanguage => $composableBuilder(
+    column: $table.voiceLanguage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get identity => $composableBuilder(
     column: $table.identity,
     builder: (column) => ColumnOrderings(column),
@@ -25263,6 +25330,11 @@ class $$CharacterProfilesTableAnnotationComposer
   GeneratedColumnWithTypeConverter<List<CharacterVoice>?, String> get voices =>
       $composableBuilder(column: $table.voices, builder: (column) => column);
 
+  GeneratedColumn<String> get voiceLanguage => $composableBuilder(
+    column: $table.voiceLanguage,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get identity =>
       $composableBuilder(column: $table.identity, builder: (column) => column);
 
@@ -25359,6 +25431,7 @@ class $$CharacterProfilesTableTableManager
                 Value<String?> avatarAssetId = const Value.absent(),
                 Value<List<SubjectPhoto>?> photos = const Value.absent(),
                 Value<List<CharacterVoice>?> voices = const Value.absent(),
+                Value<String> voiceLanguage = const Value.absent(),
                 Value<String> identity = const Value.absent(),
                 Value<String> age = const Value.absent(),
                 Value<String> motivation = const Value.absent(),
@@ -25386,6 +25459,7 @@ class $$CharacterProfilesTableTableManager
                 avatarAssetId: avatarAssetId,
                 photos: photos,
                 voices: voices,
+                voiceLanguage: voiceLanguage,
                 identity: identity,
                 age: age,
                 motivation: motivation,
@@ -25414,6 +25488,7 @@ class $$CharacterProfilesTableTableManager
                 Value<String?> avatarAssetId = const Value.absent(),
                 Value<List<SubjectPhoto>?> photos = const Value.absent(),
                 Value<List<CharacterVoice>?> voices = const Value.absent(),
+                Value<String> voiceLanguage = const Value.absent(),
                 Value<String> identity = const Value.absent(),
                 Value<String> age = const Value.absent(),
                 Value<String> motivation = const Value.absent(),
@@ -25441,6 +25516,7 @@ class $$CharacterProfilesTableTableManager
                 avatarAssetId: avatarAssetId,
                 photos: photos,
                 voices: voices,
+                voiceLanguage: voiceLanguage,
                 identity: identity,
                 age: age,
                 motivation: motivation,

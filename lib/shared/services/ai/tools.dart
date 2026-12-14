@@ -1410,6 +1410,14 @@ const _resourceDefinitions = <String, _ResourceDefinition>{
         read: _FieldRead(path: true),
         write: _FieldInputUse(field: true),
       ),
+      'voice_language': _ResourceField(
+        value: _ValueSchema(_ValueType.string),
+        read: _FieldRead(path: true),
+        write: _FieldInputUse(field: true),
+        description:
+            '角色说话的语言与口音，如 普通话、成都话（川味普通话）、粤语、英语；'
+            '分镜台词与配音按这里对齐，空串表示未设定',
+      ),
       'photos': _ResourceField(
         value: _subjectPhotosValue,
         read: _FieldRead(path: true),

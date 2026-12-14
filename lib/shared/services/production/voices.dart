@@ -140,6 +140,37 @@ extension ProductionVoices on ProductionCanvasService {
         (voices) async => voices.where((v) => v.assetId != assetId).toList(),
       );
 
+  /// 只清空或改写角色共用的说话语言/口音，不碰参考音清单。
+  Future<void> setCharacterVoiceLanguage(String characterId, String language) =>
+      shots.write(
+        'UPDATE character_profiles.voice_language',
+        characterId,
+        () async {
+          final character = await db.characterProfileDao.getById(characterId);
+          if (character == null) {
+            throw const StoryboardException('source_missing');
+          }
+          await (db.update(
+            db.characterProfiles,
+          )..where((t) => t.id.equals(characterId))).write(
+            CharacterProfilesCompanion(
+              voiceLanguage: Value(language.trim()),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+        },
+      );
+
+  /// 把某条音色提到首位：首位即生成时的默认参考音。
+  Future<void> promoteCharacterVoice(String characterId, String assetId) =>
+      _editCharacterVoices(characterId, (voices) async {
+        final picked = voices.where((v) => v.assetId == assetId).firstOrNull;
+        if (picked == null) {
+          throw const StoryboardException('source_missing');
+        }
+        return [picked, ...voices.where((v) => v.assetId != assetId)];
+      });
+
   Future<void> _editCharacterVoices(
     String characterId,
     Future<List<CharacterVoice>> Function(List<CharacterVoice>) edit,

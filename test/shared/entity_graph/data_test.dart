@@ -37,6 +37,7 @@ CharacterProfile _character({
 }) {
   final epoch = DateTime.fromMillisecondsSinceEpoch(0);
   return CharacterProfile(
+    voiceLanguage: '',
     id: id,
     name: name,
     role: role,

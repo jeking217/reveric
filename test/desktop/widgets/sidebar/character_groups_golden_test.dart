@@ -88,6 +88,7 @@ CharacterProfile _character({
 }) {
   final now = DateTime.utc(2026, 1, 1);
   return CharacterProfile(
+    voiceLanguage: '',
     id: id,
     name: name,
     role: 'supporting',
