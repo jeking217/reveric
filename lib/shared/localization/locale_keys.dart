@@ -6154,6 +6154,47 @@ abstract final class LocaleKeys {
       'workspace.character_voice_save_failed';
   static const workspaceCharacterVoiceCreating =
       'workspace.character_voice_creating';
+  static const workspaceCharacterVoiceMore = 'workspace.character_voice_more';
+  static const workspaceCharacterVoiceGenerateAction =
+      'workspace.character_voice_generate_action';
+  static const workspaceCharacterVoiceGenerateTitle =
+      'workspace.character_voice_generate_title';
+  static const workspaceCharacterVoiceGenerateHint =
+      'workspace.character_voice_generate_hint';
+  static const workspaceCharacterVoiceGenerateModel =
+      'workspace.character_voice_generate_model';
+  static const workspaceCharacterVoiceGenerateChooseModel =
+      'workspace.character_voice_generate_choose_model';
+  static const workspaceCharacterVoiceGenerateVoice =
+      'workspace.character_voice_generate_voice';
+  static const workspaceCharacterVoiceGenerateText =
+      'workspace.character_voice_generate_text';
+  static const workspaceCharacterVoiceGenerateTextHint =
+      'workspace.character_voice_generate_text_hint';
+  static const workspaceCharacterVoiceGenerateTextDefault =
+      'workspace.character_voice_generate_text_default';
+  static const workspaceCharacterVoiceGenerateInstructions =
+      'workspace.character_voice_generate_instructions';
+  static const workspaceCharacterVoiceGenerateRun =
+      'workspace.character_voice_generate_run';
+  static const workspaceCharacterVoiceGenerateAgain =
+      'workspace.character_voice_generate_again';
+  static const workspaceCharacterVoiceGeneratePreview =
+      'workspace.character_voice_generate_preview';
+  static const workspaceCharacterVoiceGeneratePreviewEmpty =
+      'workspace.character_voice_generate_preview_empty';
+  static const workspaceCharacterVoiceGeneratePreviewReady =
+      'workspace.character_voice_generate_preview_ready';
+  static const workspaceCharacterVoiceGenerateSave =
+      'workspace.character_voice_generate_save';
+  static const workspaceCharacterVoiceGenerateName =
+      'workspace.character_voice_generate_name';
+  static const workspaceCharacterVoiceGenerateNoModels =
+      'workspace.character_voice_generate_no_models';
+  static const workspaceCharacterVoiceGenerateNoModelsHint =
+      'workspace.character_voice_generate_no_models_hint';
+  static const workspaceCharacterVoiceGenerateConfigure =
+      'workspace.character_voice_generate_configure';
   static const workspaceCharacterSectionPsyche =
       'workspace.character_section_psyche';
   static const workspaceCharacterSectionPsycheHint =
