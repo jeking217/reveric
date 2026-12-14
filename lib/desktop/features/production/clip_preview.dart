@@ -35,6 +35,9 @@ typedef ProductionPreviewTarget = ({
 ///
 /// [followAdopted] 为 true 时跟随片段采用的素材（列表页语义）；从任务面板
 /// 打开某一条生成结果时传 false，窗口停留在用户点开的那份结果上。
+///
+/// 看历史版本不再另开一层窗口：同一个窗口内换画面并标出「正在查看 V6」，
+/// 关一次就能关掉，不会出现关一次只退一层的情况。
 Future<void> previewProductionClip(
   BuildContext context, {
   required ProductionCanvasService service,
@@ -76,6 +79,10 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
   late int _index = widget.index;
   late Future<_ResolvedTarget> _resolved = _resolve();
 
+  /// 正在查看的历史版本（素材 id 与版本号）；为 null 时看的是片段采用的素材。
+  String? _viewingAssetId;
+  int? _viewingVersion;
+
   /// 上一个已解析好的片段：切片段时先留着旧画面，不闪一版加载中。
   _ResolvedTarget? _shown;
 
@@ -96,7 +103,9 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
 
   Future<_ResolvedTarget> _resolve() async {
     final target = _targets[_index];
-    final asset = await widget.service.requireAsset(target.assetId);
+    final asset = await widget.service.requireAsset(
+      _viewingAssetId ?? target.assetId,
+    );
     final file = await widget.service.requireFile(
       asset.path!,
       type: asset.type,
@@ -133,7 +142,11 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
                   clip: row,
                   assetId: assetId,
                 );
-                _resolved = _resolve();
+                // 正在看历史版本时先不换画面，只记下新的采用结果：
+                // 「回到当前」按它解析，不会退回到旧素材。
+                if (_viewingAssetId == null) {
+                  _resolved = _resolve();
+                }
               });
             });
   }
@@ -145,26 +158,44 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
     }
     setState(() {
       _index = next;
+      // 换片段就看新片段采用的素材，不带着上一镜的历史版本过去。
+      _viewingAssetId = null;
+      _viewingVersion = null;
       _resolved = _resolve();
     });
     _watchAdopted();
   }
 
-  /// 点历史版本里的某一条：先看它，别急着采用。
+  /// 点历史版本里的某一条：原地换成它，先看再决定要不要采用。
   ///
-  /// 另开一层预览而不是直接换当前画面：关掉就回到原来那一条，
-  /// 片段采用的素材不会被看片顺手改掉。
-  void _openVersion(String assetId) {
-    final target = _targets[_index];
-    unawaited(
-      previewProductionClip(
-        context,
-        service: widget.service,
-        targets: [(node: target.node, clip: target.clip, assetId: assetId)],
-        index: 0,
-        followAdopted: false,
-      ),
-    );
+  /// 只在当前窗口内换画面，不叠一层新窗口：关一次就退出预览，
+  /// 片段采用的素材也不会因为看片被改掉。
+  void _viewVersion(String assetId, int version) {
+    // 点的就是片段采用的那条：等同「回到当前」，不留正在查看的标记。
+    if (assetId == _targets[_index].assetId) {
+      _backToAdopted();
+      return;
+    }
+    if (assetId == _viewingAssetId) {
+      return;
+    }
+    setState(() {
+      _viewingAssetId = assetId;
+      _viewingVersion = version;
+      _resolved = _resolve();
+    });
+  }
+
+  /// 从历史版本回到片段当前采用的素材。
+  void _backToAdopted() {
+    if (_viewingAssetId == null) {
+      return;
+    }
+    setState(() {
+      _viewingAssetId = null;
+      _viewingVersion = null;
+      _resolved = _resolve();
+    });
   }
 
   @override
@@ -202,12 +233,21 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
         final clip = target.clip;
         final title = clip.title.trim();
         final hasPrompt = clip.prompt.trim().isNotEmpty;
+        // 看历史版本时在标题后缀上版本号，一眼看出现在放的不是采用的那条。
+        final viewing = _viewingVersion;
+        final versionTag = viewing == null
+            ? null
+            : context.t(
+                LocaleKeys.productionVersionsNumber,
+                namedArgs: {'number': '$viewing'},
+              );
+        final baseName = title.isEmpty ? file.name : title;
         return MediaPreviewDialog.file(
-          // 切片段要整体重建：播放器、面板都按新片段重新初始化。
+          // 切片段、换历史版本都要整体重建：播放器、面板按新素材重新初始化。
           key: ValueKey(file.path),
           path: file.path,
           type: file.type,
-          name: title.isEmpty ? file.name : title,
+          name: versionTag == null ? baseName : '$baseName · $versionTag',
           autoplay: file.type == 'video',
           pathResolver: widget.service.library,
           detail: hasPrompt
@@ -236,7 +276,11 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
                   service: widget.service,
                   node: target.node,
                   clip: clip,
-                  onPreview: _openVersion,
+                  viewingAssetId: _viewingAssetId,
+                  onPreview: _viewVersion,
+                  onBackToCurrent: _viewingAssetId == null
+                      ? null
+                      : _backToAdopted,
                 ),
               ),
             ],

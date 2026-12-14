@@ -650,6 +650,8 @@ abstract final class LocaleKeys {
       'screenplay.production.previewVersionsDeleteCurrent';
   static const productionVersionsDeleted =
       'screenplay.production.previewVersionsDeleted';
+  static const productionVersionsBackToCurrent =
+      'screenplay.production.previewVersionsBackToCurrent';
   static const productionTasksTitle = 'screenplay.production.tasksTitle';
   static const productionTasksAll = 'screenplay.production.tasksAll';
   static const productionTasksActive = 'screenplay.production.tasksActive';

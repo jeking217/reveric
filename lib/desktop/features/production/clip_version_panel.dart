@@ -29,21 +29,30 @@ import 'support.dart' show productionRun;
 /// 一镜的历史版本：每次重新生成的结果都留在这里，采用哪一条由用户决定。
 ///
 /// 列表只认「已完成且已保存结果」的任务；切走或删掉一条都不会影响其他版本。
-/// 点一行先看这一条（[onPreview] 由预览窗口给），看完再决定要不要「采用」。
+/// 点一行就在当前预览窗口里换成这一条（[onPreview] 由预览窗口给），看完再决定
+/// 要不要「采用」；正在看的那条会高亮，抬头给出「回到当前」。
 class ProductionClipVersionPanel extends HookConsumerWidget {
   const ProductionClipVersionPanel({
     super.key,
     required this.service,
     required this.node,
     required this.clip,
+    this.viewingAssetId,
     this.onPreview,
+    this.onBackToCurrent,
   });
   final ProductionCanvasService service;
   final CanvasNode node;
   final ProductionClipRow clip;
 
-  /// 点历史版本时先看一眼这一条结果；为 null 时整行不可点。
-  final void Function(String assetId)? onPreview;
+  /// 预览窗口正在看的素材；与片段采用的素材不同时整栏提示「正在查看 V6」。
+  final String? viewingAssetId;
+
+  /// 点历史版本时换成这一条结果；为 null 时整行不可点。
+  final void Function(String assetId, int version)? onPreview;
+
+  /// 从历史版本回到片段采用的素材；为 null 时不给这个入口。
+  final VoidCallback? onBackToCurrent;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,6 +85,18 @@ class ProductionClipVersionPanel extends HookConsumerWidget {
             task.resultAssetId != null)
           task,
     ];
+    // 正在看的版本号：按列表位置倒着数，与行上的 Vn 一致；看的那条被删了就落空。
+    int? viewingVersion;
+    if (viewingAssetId != null) {
+      for (var i = 0; i < versions.length; i++) {
+        if (versions[i].resultAssetId == viewingAssetId) {
+          viewingVersion = versions.length - i;
+          break;
+        }
+      }
+    }
+    // 看的正好是采用的这条时不算「看历史版本」，不用提示回退。
+    final reviewing = viewingVersion != null && viewingAssetId != adopted;
 
     Future<void> adopt(GenerationTask task) => productionRun(context, () async {
       await service.adoptGenerated(node.id, task.id);
@@ -159,6 +180,24 @@ class ProductionClipVersionPanel extends HookConsumerWidget {
                 style: typo.uiTiny.copyWith(color: colors.textMuted),
               ),
             ],
+            // 抬头标出正在看哪一版，右侧给一键回到采用的素材。
+            if (reviewing) ...[
+              const SizedBox(width: RevericSpacing.xs),
+              RevericBadge(
+                label: context.t(
+                  LocaleKeys.productionVersionsNumber,
+                  namedArgs: {'number': '$viewingVersion'},
+                ),
+                color: colors.accentAmber,
+              ),
+            ],
+            const Spacer(),
+            if (reviewing && onBackToCurrent != null)
+              RevericButton.text(
+                label: context.t(LocaleKeys.productionVersionsBackToCurrent),
+                size: RevericButtonSize.compact,
+                onPressed: onBackToCurrent,
+              ),
           ],
         ),
         const SizedBox(height: RevericSpacing.xs),
@@ -195,7 +234,10 @@ class ProductionClipVersionPanel extends HookConsumerWidget {
                         // 最新的一条排在最前面，版本号按生成先后从 V1 编起。
                         version: versions.length - index,
                         current: current,
-                        onOpen: preview == null ? null : () => preview(assetId),
+                        viewing: assetId == viewingAssetId,
+                        onOpen: preview == null
+                            ? null
+                            : () => preview(assetId, versions.length - index),
                         onAdopt: current ? null : () => adopt(task),
                         onDelete: () => remove(task),
                       );
@@ -210,8 +252,8 @@ class ProductionClipVersionPanel extends HookConsumerWidget {
 
 /// 一行历史版本：缩略图 + 版本号 + 完整时间 + 当前标记 + 采用/删除。
 ///
-/// 整行可点：先预览这一条结果，不改变片段采用的素材。悬停给底色，
-/// 右侧的「采用」与删除各自吃掉自己的点击。
+/// 整行可点：在预览窗口里换成这一条结果，不改变片段采用的素材。正在看的
+/// 那条用选中底色标出来；右侧的「采用」与删除各自吃掉自己的点击。
 class _VersionRow extends HookWidget {
   const _VersionRow({
     super.key,
@@ -219,6 +261,7 @@ class _VersionRow extends HookWidget {
     required this.task,
     required this.version,
     required this.current,
+    required this.viewing,
     required this.onOpen,
     required this.onAdopt,
     required this.onDelete,
@@ -229,6 +272,9 @@ class _VersionRow extends HookWidget {
   /// 从最新往前排的版本号：最早的一条是 V1。
   final int version;
   final bool current;
+
+  /// 预览窗口现在放的就是这一条。
+  final bool viewing;
   final VoidCallback? onOpen;
   final VoidCallback? onAdopt;
   final VoidCallback onDelete;
@@ -246,7 +292,9 @@ class _VersionRow extends HookWidget {
         onTap: onOpen,
         behavior: HitTestBehavior.opaque,
         child: ColoredBox(
-          color: hovered.value && onOpen != null
+          color: viewing
+              ? colors.selected
+              : hovered.value && onOpen != null
               ? colors.surfaceDim
               : Colors.transparent,
           child: Padding(
@@ -279,7 +327,9 @@ class _VersionRow extends HookWidget {
                       namedArgs: {'number': '$version'},
                     ),
                     style: typo.uiTiny.copyWith(
-                      color: colors.textSecondary,
+                      color: viewing
+                          ? colors.textPrimary
+                          : colors.textSecondary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

@@ -384,6 +384,7 @@
   "screenplay.production.previewVersionsDeleteDetail": "删除后它不再出现在历史版本里，文件仍保留在素材库中。",
   "screenplay.production.previewVersionsDeleteCurrent": "当前采用的版本不能删除，先采用其他版本",
   "screenplay.production.previewVersionsDeleted": "已删除这个历史版本",
+  "screenplay.production.previewVersionsBackToCurrent": "回到当前",
   "screenplay.production.tasksTitle": "制作任务",
   "screenplay.production.tasksAll": "全部",
   "screenplay.production.tasksActive": "进行中",
