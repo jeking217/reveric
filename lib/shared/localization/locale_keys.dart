@@ -2639,6 +2639,8 @@ abstract final class LocaleKeys {
   static const mediaVideoShortcuts = 'assets.media_video_shortcuts';
   static const mediaPrevious = 'assets.media_previous';
   static const mediaNext = 'assets.media_next';
+  static const mediaAutoPlay = 'assets.media_auto_play';
+  static const mediaAutoPlayOff = 'assets.media_auto_play_off';
   static const mediaExportFailed = 'assets.media_export_failed';
   static const mediaDeleteConfirm = 'assets.media_delete_confirm';
   static const assetLibraryTitle = 'assets.library_title';

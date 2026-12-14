@@ -271,6 +271,8 @@ class RevericIcons {
   static const radio_button_checked_rounded = '$_base/radio-button.svg';
   static const redo = '$_base/arrow-clockwise.svg';
   static const remove = '$_base/minus.svg';
+  static const repeat = '$_base/repeat.svg';
+  static const repeat_fill = '$_base/repeat-fill.svg';
   static const rocket_launch_outlined = '$_base/rocket.svg';
   static const rule_outlined = '$_base/shield.svg';
   static const shield_check = '$_base/shield-check.svg';

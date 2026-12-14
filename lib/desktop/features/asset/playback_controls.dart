@@ -19,11 +19,34 @@ import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/theme/theme.dart';
 
 class PlaybackControls extends HookWidget {
-  const PlaybackControls({super.key, required this.player});
+  const PlaybackControls({super.key, required this.player, this.onCompleted});
   final VideoPlayerController player;
+
+  /// 播放到结尾时回调一次；重新播放后再次播完会再次回调。
+  final VoidCallback? onCompleted;
+
   @override
   Widget build(BuildContext context) {
     final value = useValueListenable(player);
+    // 只认「未播完 → 播完」的跳变：停在结尾时反复通知不会重复触发，
+    // 拖到末尾或重播后再播完仍按播完处理。
+    final completedRef = useRef(false);
+    final onCompletedRef = useRef(onCompleted);
+    onCompletedRef.value = onCompleted;
+    useEffect(() {
+      completedRef.value = player.value.isCompleted;
+      void onPlayerChanged() {
+        final completed = player.value.isCompleted;
+        final wasCompleted = completedRef.value;
+        completedRef.value = completed;
+        if (completed && !wasCompleted) {
+          onCompletedRef.value?.call();
+        }
+      }
+
+      player.addListener(onPlayerChanged);
+      return () => player.removeListener(onPlayerChanged);
+    }, [player]);
     final playing = value.isPlaying;
     final position = value.position;
     final duration = value.duration;

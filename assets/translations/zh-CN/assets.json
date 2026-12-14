@@ -17,6 +17,8 @@
   "assets.media_video_shortcuts": "空格：播放 / 暂停 · Esc：关闭",
   "assets.media_previous": "上一个",
   "assets.media_next": "下一个",
+  "assets.media_auto_play": "自动播放",
+  "assets.media_auto_play_off": "关闭自动播放",
   "assets.media_export_failed": "导出失败，请使用新文件名，并检查权限和可用空间。",
   "assets.media_delete_confirm": "将此资产从素材库隐藏？本地文件和已有引用会保留。",
   "assets.library_title": "资产库",

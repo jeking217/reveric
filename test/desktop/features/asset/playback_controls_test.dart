@@ -40,6 +40,38 @@ void main() {
     await tester.pumpAndSettle();
     await player.dispose();
   });
+
+  testWidgets('completion notifies once per finished playback', (tester) async {
+    final player = _Player();
+    var completed = 0;
+    await tester.pumpWidget(
+      directorTestApp(
+        PlaybackControls(player: player, onCompleted: () => completed++),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(completed, 0);
+
+    player.complete();
+    await tester.pumpAndSettle();
+    expect(completed, 1);
+
+    // 停在结尾继续收到状态通知，不应重复触发。
+    player.value = player.value.copyWith(isCompleted: true);
+    await tester.pumpAndSettle();
+    expect(completed, 1);
+
+    // 重新播放后再次播完，再回调一次。
+    player.reset();
+    await tester.pumpAndSettle();
+    player.complete();
+    await tester.pumpAndSettle();
+    expect(completed, 2);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await player.dispose();
+  });
 }
 
 class _Player extends VideoPlayerController {
@@ -53,6 +85,14 @@ class _Player extends VideoPlayerController {
 
   void complete() {
     value = value.copyWith(isCompleted: true);
+  }
+
+  void reset() {
+    value = value.copyWith(
+      isCompleted: false,
+      position: Duration.zero,
+      isPlaying: true,
+    );
   }
 
   @override

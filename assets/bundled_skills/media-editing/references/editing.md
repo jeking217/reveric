@@ -65,7 +65,7 @@ read 可选 track_id，或同时给 start_frame / end_frame 查询全局帧区�
 | `set_ratio` | `ratio`，取值与 create 相同 |
 | `rename` | `title` |
 
-每次修改前读取最新 revision，以 expected_revision 提交。apply 的 commands 一组最多 100 条、256 KiB；整组成功才提交一个 revision 和一个撤销步骤，失败不保留部分时间线修改。
+每次修改前读取最新 revision，以 expected_revision 提交。apply 的 commands 一组最多 100 条、256 KiB；整组成功才提交一个 revision 和一个撤销步骤，失败不保留部分时间线修改。结果的 `asset_id` 是 `add_media` / `replace_source` 实际使用的资产（path 导入为入库后的资产，production_clip_id 为导入时该片段采用的资产），可据此核对素材。
 
 ```json
 {"command":"editing","subcommand":"apply","options":{"editing_id":"{editing_id}","expected_revision":0,"commands":[{"op":"rename","title":"开场剪辑"}]}}

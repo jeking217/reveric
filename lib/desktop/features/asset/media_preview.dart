@@ -78,6 +78,8 @@ class MediaPreviewDialog extends HookConsumerWidget {
        type = asset.type,
        name = asset.name,
        autoplay = false,
+       autoPlayNext = false,
+       onAutoPlayNextChanged = null,
        temporary = false;
   const MediaPreviewDialog.file({
     super.key,
@@ -95,6 +97,8 @@ class MediaPreviewDialog extends HookConsumerWidget {
     this.showNavigation = false,
     this.placeholder,
     this.dragOffset,
+    this.autoPlayNext = false,
+    this.onAutoPlayNextChanged,
   });
 
   /// 只有画面槽、没有媒体的预览：布局与普通预览完全一致，媒体区贴给定占位。
@@ -114,12 +118,21 @@ class MediaPreviewDialog extends HookConsumerWidget {
   }) : path = '',
        type = 'image',
        autoplay = false,
+       autoPlayNext = false,
+       onAutoPlayNextChanged = null,
        temporary = false,
        clipboard = null;
   final String path;
   final String type;
   final String name;
   final bool autoplay;
+
+  /// 自动播放：当前视频播完后自动切到同列表的下一个片段。
+  /// 状态由外层预览会话持有，切片段重建窗口后仍然保持。
+  final bool autoPlayNext;
+
+  /// 切换自动播放开关；为 null 时不显示开关（例如没有前后片段的预览）。
+  final ValueChanged<bool>? onAutoPlayNextChanged;
 
   /// 缺省写入系统剪贴板；测试可传入替身。
   final clip.ClipboardWriter? clipboard;
@@ -290,6 +303,10 @@ class MediaPreviewDialog extends HookConsumerWidget {
     // 前后切换：有回调才有用，showNavigation 时即使到头也要把按钮留住（置灰）。
     final hasNavigation =
         showNavigation || onPrevious != null || onNext != null;
+    // 自动连播开关只出现在有前后切换的视频预览里；切到最后一段时开关
+    // 仍然保留，避免按钮位置突然变化。
+    final showAutoPlay =
+        isVideo && hasNavigation && onAutoPlayNextChanged != null;
     // 右侧挂详情面板（制作片段的各个分类）时窗口尺寸固定成 16:9 分镜视频
     // 那一套：先按参考比例算一次舞台，素材只在舞台里按自身比例等比缩放，
     // 竖图不会把窗口挤窄，横图也不会把窗口撑宽。
@@ -599,10 +616,28 @@ class MediaPreviewDialog extends HookConsumerWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: PlaybackControls(player: playback.player),
+                        child: PlaybackControls(
+                          player: playback.player,
+                          onCompleted: isVideo && autoPlayNext && onNext != null
+                              ? onNext
+                              : null,
+                        ),
                       ),
                       if (hasNavigation) ...[
                         const SizedBox(width: RevericSpacing.xs),
+                        if (showAutoPlay)
+                          RevericIconButton(
+                            icon: autoPlayNext
+                                ? RevericIcons.repeat_fill
+                                : RevericIcons.repeat,
+                            tooltip: context.t(
+                              autoPlayNext
+                                  ? LocaleKeys.mediaAutoPlayOff
+                                  : LocaleKeys.mediaAutoPlay,
+                            ),
+                            onPressed: () =>
+                                onAutoPlayNextChanged!(!autoPlayNext),
+                          ),
                         RevericIconButton(
                           icon: RevericIcons.skip_back,
                           tooltip: context.t(LocaleKeys.mediaPrevious),

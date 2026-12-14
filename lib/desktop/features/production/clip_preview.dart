@@ -108,6 +108,10 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
   /// 拖动后的窗口位置：整个预览会话共用一个，切片段、换历史版本都不跳回中心。
   final ValueNotifier<Offset> _dragOffset = ValueNotifier(Offset.zero);
 
+  /// 自动播放：开启后当前视频播完自动切到同列表的下一条；
+  /// 整个预览会话共用，切片段重建窗口后保持开启。
+  bool _autoPlay = false;
+
   @override
   void initState() {
     super.initState();
@@ -328,6 +332,12 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
           type: file.type,
           name: versionTag == null ? baseName : '$baseName · $versionTag',
           autoplay: file.type == 'video',
+          autoPlayNext: file.type == 'video' && _autoPlay,
+          onAutoPlayNextChanged: (value) {
+            if (value != _autoPlay) {
+              setState(() => _autoPlay = value);
+            }
+          },
           pathResolver: widget.service.library,
           detail: detail,
           footer: footer,

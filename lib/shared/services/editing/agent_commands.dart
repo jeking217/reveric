@@ -144,6 +144,8 @@ class EditingAgentCommands {
     for (final (index, command) in commands.indexed) {
       onCommand(index);
       final before = doc;
+      // add_media / replace_source 实际使用到的资产：随结果回传，方便核对导入的是哪份素材。
+      String? resolvedAssetId;
       final op = text(command, 'op');
       final clipId = command['clip_id'] as String?;
       final clip = clipId == null
@@ -265,6 +267,7 @@ class EditingAgentCommands {
             );
           }
           final source = await resolveSource(command);
+          resolvedAssetId = source.assetId;
           final media =
               EditingService.clipFor(
                 source,
@@ -434,10 +437,12 @@ class EditingAgentCommands {
           );
         case 'replace_source':
           keys(command, {'op', 'clip_id', 'path', 'production_clip_id'});
+          final source = await resolveSource(command);
+          resolvedAssetId = source.assetId;
           doc = EditingCommands.replace(
             doc,
             text(command, 'clip_id'),
-            await resolveSource(command),
+            source,
             origin: command['production_clip_id'] == null
                 ? null
                 : EditingOrigin(
@@ -460,6 +465,7 @@ class EditingAgentCommands {
       doc.validate();
       results.add({
         'op': op,
+        'asset_id': ?resolvedAssetId,
         'created_clip_ids': doc.clips
             .where((c) => !before.clips.any((b) => b.id == c.id))
             .map((c) => c.id)

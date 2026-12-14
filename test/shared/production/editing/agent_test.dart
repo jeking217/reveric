@@ -887,6 +887,8 @@ void main() {
         ],
       });
       expect(result['revision'], 1);
+      final applied = (result['results'] as List).single as Map;
+      expect(applied['asset_id'], asset.id);
       final saved = await db.editingDao.get(created['id'] as String);
       expect(saved!.document.mainClips.single.media!.source.assetId, asset.id);
       expect(clip.episodeId, '');

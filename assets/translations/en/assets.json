@@ -17,6 +17,8 @@
   "assets.media_video_shortcuts": "Space: Play/pause · Esc: Close",
   "assets.media_previous": "Previous",
   "assets.media_next": "Next",
+  "assets.media_auto_play": "Autoplay",
+  "assets.media_auto_play_off": "Turn off autoplay",
   "assets.media_export_failed": "Export failed. Choose a new filename and check permissions and free space.",
   "assets.media_delete_confirm": "Hide this asset from the library? Its local file and existing references will be retained.",
   "assets.library_title": "Asset Library",
