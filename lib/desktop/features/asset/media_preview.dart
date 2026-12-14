@@ -36,6 +36,7 @@ import '../../../shared/providers/production_media.dart';
 import '../../../shared/services/production/library_service.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/utils/image_clipboard.dart';
+import '../../../shared/utils/media_palette.dart';
 import 'playback_controls.dart';
 
 final _log = AppLogger.forModule('MediaPreview');
@@ -219,6 +220,19 @@ class MediaPreviewDialog extends HookConsumerWidget {
       return () => stream.removeListener(listener);
     }, [imageFile, storedAspect]);
     final isVideo = !empty && type == 'video';
+    // 舞台底色先给默认的深色；取到图片（视频取首帧）主色后再渐变过去。
+    final stageTint = useFuture(
+      useMemoized(
+        () => _stageBackdropTint(
+          storedPath: path,
+          file: empty ? null : File(resolveFilePath()),
+          isVideo: isVideo,
+          resolver: pathResolver,
+        ),
+        [path, empty, isVideo, pathResolver],
+      ),
+      preserveState: true,
+    );
     final videoSize = ready.value ? playback.player.value.size : null;
     // Fit the stage to the media's own ratio so portrait clips are not
     // squeezed into a wide box with heavy letterboxing.
@@ -293,6 +307,12 @@ class MediaPreviewDialog extends HookConsumerWidget {
     // 前后切换：有回调才有用，showNavigation 时即使到头也要把按钮留住（置灰）。
     final hasNavigation =
         showNavigation || onPrevious != null || onNext != null;
+    // 舞台底色：默认用分镜视频预览那一套深色；素材取到主色后只染 38%，
+    // 衬得住画面又不会把画面本身的颜色压掉。
+    final tint = stageTint.data;
+    final stageColor = tint == null
+        ? colors.surfaceDim
+        : Color.alphaBlend(tint.withValues(alpha: 0.38), colors.surfaceDim);
     final Widget media = empty
         ? placeholder!
         : isImage
@@ -439,14 +459,23 @@ class MediaPreviewDialog extends HookConsumerWidget {
                       ? (details) => openCopyMenu(details.globalPosition)
                       : null,
                   // 舞台尺寸固定（分镜视频那一套），画面按自身比例在其中居中：
-                  // 圆角与底色只包住画面本身，两侧留白交给对话框底色。
+                  // 整块舞台带边框与底色，图片（视频取首帧）有主色时染成主色，
+                  // 取不到就是默认深色，两侧留白始终是舞台底色而不是窗口白底。
                   child: SizedBox(
                     height: stageHeight,
-                    child: Center(
-                      child: ClipRRect(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeOutCubic,
+                      decoration: BoxDecoration(
+                        color: stageColor,
                         borderRadius: BorderRadius.circular(RevericRadius.x2l),
-                        child: ColoredBox(
-                          color: colors.surfaceDim,
+                        border: Border.all(color: colors.border),
+                      ),
+                      child: Center(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(
+                            RevericRadius.large,
+                          ),
                           child: SizedBox(
                             width: mediaWidth,
                             height: mediaHeight,
@@ -583,6 +612,33 @@ class MediaPreviewDialog extends HookConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+/// 预览舞台的底色来源：图片直接取主色，视频取第 0 帧（与卡片缩略图共用
+/// 同一份缓存）再取主色；取不到就把默认底色交给调用方。
+Future<Color?> _stageBackdropTint({
+  required String storedPath,
+  required File? file,
+  required bool isVideo,
+  required MediaPathResolver resolver,
+}) async {
+  if (file == null) {
+    return null;
+  }
+  try {
+    if (!isVideo) {
+      return await mediaBackdropColor(file.path);
+    }
+    // 视频缩略图按素材库相对路径抽帧，临时渲染文件不在库里会直接抛错。
+    if (resolver is! MediaLibraryService) {
+      return null;
+    }
+    final frame = await resolver.videoThumbnail(storedPath);
+    return await mediaBackdropColor(frame.path);
+  } catch (_) {
+    // 底色只是装饰：抽帧失败、临时文件都退回默认色，不影响预览本身。
+    return null;
   }
 }
 
