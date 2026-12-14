@@ -134,7 +134,7 @@ list／models 一次返回全部配置，不接受 offset／limit，也不返回
 
 ## 生成资源
 
-Run production 的 generate-image／generate-video／generate-audio 使用 options.clip_id 指定片段，options.request_id（必填，1 至 128 个 ASCII 字母、数字、下划线或连字符）、background（默认 true）。生成参数来自已保存 clip 和 inputs，不允许在本次请求中另传一套未保存 prompt／model。原始请求标识在同一次操作重试时保持不变，明确重做换新标识。
+Run production 的 generate-image／generate-video／generate-audio 使用 options.clip_id 指定片段，options.request_id（必填，1 至 128 个 ASCII 字母、数字、下划线或连字符）、background（默认 true）。生成参数来自已保存 clip 和 inputs，不允许在本次请求中另传一套未保存 prompt／model。原始请求标识在同一次操作重试时保持不变，明确重做换新标识。配乐型号（`freevideo-music`）由预览阶段按片段台词自动算出对白避让区间，Agent 不另传、也不应尝试改写 `parameters.quiet`，见[音频生成节点](audio-generation.md#配乐的对白避让quiet)。
 
 本地 task ID 由作品 ID、clip ID 和 request_id 的稳定哈希派生，使用 GenerationTasks 主键去重，不新增请求去重表。已存在相同标识时校验逻辑输入快照；不一致返回 conflict，一致返回原状态／结果。创建前冻结业务引用及文件身份，批准后复制输入、校验文件没有被替换再提交。任何来源变化都返回 conflict，不能在批准后换成新的采用文件。
 

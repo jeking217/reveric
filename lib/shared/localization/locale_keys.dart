@@ -977,6 +977,8 @@ abstract final class LocaleKeys {
   static const productionAudioPrompt = 'screenplay.production.audioPrompt';
   static const productionAudioFollowsClip =
       'screenplay.production.audioFollowsClip';
+  static const productionAudioDucksDialogue =
+      'screenplay.production.audioDucksDialogue';
   static const productionAudioImagePrompt =
       'screenplay.production.audioImagePrompt';
   static const productionAudioReferenceLabel =

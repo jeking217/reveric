@@ -616,6 +616,15 @@ class _AudioForm extends HookConsumerWidget {
                     style: typo.uiTiny.copyWith(color: colors.textMuted),
                   ),
                 ),
+              // 避让区间由片段台词自动算出，用户不需要也不会手动填。
+              if (model.$2 == freeVideoMusicModel)
+                Padding(
+                  padding: const EdgeInsets.only(top: RevericSpacing.xxs),
+                  child: Text(
+                    context.t(LocaleKeys.productionAudioDucksDialogue),
+                    style: typo.uiTiny.copyWith(color: colors.textMuted),
+                  ),
+                ),
               if (error.value != null)
                 Padding(
                   padding: const EdgeInsets.only(top: RevericSpacing.xs),

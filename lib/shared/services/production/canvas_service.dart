@@ -49,6 +49,7 @@ import 'library_service.dart';
 import 'group_service.dart';
 export 'group_service.dart';
 import 'ffmpeg_runner.dart';
+import 'dialogue_service.dart';
 import 'issue_service.dart';
 import 'media_file.dart';
 import 'voices.dart';
@@ -96,6 +97,9 @@ class ProductionCanvasService {
   NovelContentDatabase get db => shots.database;
   late final groups = ProductionGroupService(shots);
   late final issues = ProductionIssueService(db);
+
+  /// 台词的读侧入口：配乐生成需要按台词算避让区间，与预览面板读同一份数据。
+  late final dialogues = ProductionDialogueService(db);
 
   /// [id] 是风格引用：`preset:<slug>` 解析内置预设，其他值按自定义风格 ID 查询。
   Future<ProductionStylePrompt> requireStyle(String id) async {

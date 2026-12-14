@@ -4,9 +4,12 @@
 //   lib/shared/models/audio/channels.dart
 //   lib/shared/models/audio/request.dart
 //   lib/shared/models/model_config.dart
+//   lib/shared/models/audio/quiet.dart
 
 import '../model_config.dart';
+import 'quiet.dart';
 export '../model_config.dart' show ConfigValue;
+export 'quiet.dart' show QuietSpan;
 
 class AudioReferenceLimits {
   const AudioReferenceLimits({
@@ -47,6 +50,7 @@ class AudioModelCapabilities {
     this._requiresInstructions,
     this._supportsInstructions,
     this._voices,
+    this._supportsDialogueDucking,
   });
 
   final bool? _requiresInstructions;
@@ -59,6 +63,10 @@ class AudioModelCapabilities {
   bool get speech => _speech ?? false;
   final bool? _supportsInstructions;
   bool get supportsInstructions => _supportsInstructions ?? false;
+
+  /// 引擎会在人说话的地方把配乐压低，请求可以带 [AudioRequestDefaults.quiet]。
+  final bool? _supportsDialogueDucking;
+  bool get supportsDialogueDucking => _supportsDialogueDucking ?? false;
   final List<String>? _voices;
   List<String> get voices => _voices ?? const [];
 
@@ -103,6 +111,8 @@ class AudioModelCapabilities {
     supportsAudioReferencePlaceholders:
         overrides._supportsAudioReferencePlaceholders ??
         _supportsAudioReferencePlaceholders,
+    supportsDialogueDucking:
+        overrides._supportsDialogueDucking ?? _supportsDialogueDucking,
   );
 }
 
@@ -114,6 +124,7 @@ class AudioRequestDefaults {
     this._sampleRate,
     this._bitrate,
     this._seconds,
+    this._quiet,
   });
 
   final ConfigValue<String>? _voice;
@@ -132,6 +143,12 @@ class AudioRequestDefaults {
   final ConfigValue<double>? _seconds;
   double? get seconds => _seconds?.value;
 
+  /// 需要配乐避让的对白区间（毫秒，相对片段起点）。
+  ///
+  /// 只有支持对白避让的协议读它；其余渠道忽略，不参与请求编码。
+  final List<QuietSpan>? _quiet;
+  List<QuietSpan> get quiet => _quiet ?? const [];
+
   AudioRequestDefaults merge(AudioRequestDefaults overrides) =>
       AudioRequestDefaults(
         voice: overrides._voice ?? _voice,
@@ -140,6 +157,7 @@ class AudioRequestDefaults {
         sampleRate: overrides._sampleRate ?? _sampleRate,
         bitrate: overrides._bitrate ?? _bitrate,
         seconds: overrides._seconds ?? _seconds,
+        quiet: overrides._quiet ?? _quiet,
       );
 
   Map<String, dynamic> toJson() => {
@@ -149,6 +167,7 @@ class AudioRequestDefaults {
     if (_sampleRate != null) 'sample_rate': sampleRate,
     if (_bitrate != null) 'bitrate': bitrate,
     if (_seconds != null) 'seconds': seconds,
+    if (_quiet != null) 'quiet': [for (final span in _quiet) span.toJson()],
   };
 
   factory AudioRequestDefaults.fromJson(Map<String, dynamic> json) =>
@@ -171,5 +190,20 @@ class AudioRequestDefaults {
         seconds: json.containsKey('seconds')
             ? ConfigValue((json['seconds'] as num?)?.toDouble())
             : null,
+        quiet: _quietFromJson(json['quiet']),
       );
+
+  /// 旧快照里没有 `quiet` 字段，读成 null 表示「没要求避让」，不是空列表。
+  static List<QuietSpan>? _quietFromJson(Object? value) {
+    if (value is! List) {
+      return null;
+    }
+    final spans = <QuietSpan>[];
+    for (final item in value) {
+      if (item is Map) {
+        spans.add(QuietSpan.fromJson(Map<String, dynamic>.from(item)));
+      }
+    }
+    return List.unmodifiable(spans);
+  }
 }

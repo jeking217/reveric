@@ -8,6 +8,7 @@
 //   lib/shared/providers/production_audio.dart
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -15,6 +16,7 @@ import 'package:http/http.dart' as http;
 import '../../../models/ai_provider.dart';
 import '../../../models/audio/exception.dart';
 import '../../../models/audio/freevideo.dart';
+import '../../../models/audio/quiet.dart';
 import '../../../models/audio/request.dart';
 import '../../../models/production/media.dart';
 import '../../production/media_service.dart';
@@ -93,7 +95,21 @@ class FreeVideoMusicClient extends AudioClient {
     if (text.isEmpty) {
       throw const AudioException('audio_prompt_length');
     }
-    final frames = freeVideoMusicFrames(parameters.seconds);
+    final seconds = parameters.seconds;
+    final frames = freeVideoMusicFrames(seconds);
+    // 引擎在 `quiet` 区间把配乐压低 8 dB、两侧各 0.3 秒斜坡。片段几乎全程有人
+    // 说话时压低整段只是整体变小，这时不发，交给引擎按自己的基准电平出曲。
+    //
+    // 覆盖率按片段真实长度算，不按请求长度：不到 10 秒的镜头会被引擎补到 10 秒，
+    // 用 240 帧当分母会把「整段都在说话」稀释成三成，反而白压一遍。
+    final visibleFrames = math
+        .max(1, (seconds! * musicQuietFps).round())
+        .clamp(1, frames);
+    final quiet = musicQuietSpans(parameters.quiet, frames: frames);
+    final body = <String, dynamic>{'frames': frames, 'text': text};
+    if (musicQuietWorthSending(quiet, frames: visibleFrames)) {
+      body['quiet'] = [for (final span in quiet) span.toJson()];
+    }
     // 模型包没下完时引擎仍会接单，排到队里再失败，白白占一轮算力；
     // 这里先挡一次，把「去设置页下模型包」当成配置问题报出去。
     final FreeVideoMusicPack pack;
@@ -114,7 +130,7 @@ class FreeVideoMusicClient extends AudioClient {
     }
     final String id;
     try {
-      id = await agent.submitMusic({'frames': frames, 'text': text});
+      id = await agent.submitMusic(body);
     } on FreeVideoAgentException catch (error) {
       throw AudioException(
         switch (error.statusCode) {

@@ -6,6 +6,7 @@
 //   lib/shared/models/audio/config.dart
 //   lib/shared/services/ai/audio/freevideo_music.dart
 import 'config.dart';
+import 'quiet.dart';
 
 /// 三个哨兵型号：自动分流，以及固定某个引擎。
 /// 后缀只决定提交时的 backend，合成能力与上限完全一致。
@@ -107,18 +108,21 @@ const freeVideoMusicStyles = [
 ];
 const freeVideoMusicMoods = ['calm', 'upbeat', 'tense', 'warm', 'sad'];
 
-/// 引擎的时长边界：`MIN_SECONDS=10`、`MAX_SECONDS=600`，帧率固定 24。
-/// 请求短于 10 秒时引擎仍按 10 秒生成，因此这里把下限抬到 240 帧，
-/// 由业务侧按片段长度裁切，避免“要 5 秒得 10 秒”的静默差异。
-const freeVideoMusicFps = 24;
+/// 引擎的时长边界：`MIN_SECONDS=10`、`MAX_SECONDS=600`，帧率固定 24（与 `quiet`
+/// 的时间基相同，统一由 [musicQuietFps] 给出）。请求短于 10 秒时引擎仍按 10 秒
+/// 生成，因此这里把下限抬到 240 帧，由业务侧按片段长度裁切，避免“要 5 秒得 10 秒”
+/// 的静默差异。
+const freeVideoMusicFps = musicQuietFps;
 const freeVideoMusicMinFrames = 240;
 const freeVideoMusicMaxFrames = 14400;
 
 /// 配乐能力：无音色、无参考素材、纯器乐；提示词上限与引擎的 `MAX_TEXT=512` 一致。
+/// 引擎在 `quiet` 区间把配乐压低 8 dB，因此允许请求携带对白避让区间。
 const freeVideoMusicCapabilities = <String, AudioModelCapabilities>{
   freeVideoMusicModel: AudioModelCapabilities(
     maxPromptCharacters: 512,
     maxOutputDurationMs: ConfigValue(600000),
+    supportsDialogueDucking: true,
   ),
 };
 

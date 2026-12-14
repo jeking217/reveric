@@ -12,6 +12,7 @@ import '../../database/novel_content_database.dart';
 import '../../models/ai_provider.dart';
 import '../../models/audio/request.dart';
 import '../../models/audio/freevideo.dart';
+import '../../models/audio/quiet.dart';
 import '../../models/audio/settings.dart';
 import '../../models/generation/task.dart';
 import '../../models/storyboard/prompt.dart';
@@ -24,6 +25,7 @@ import '../ai/media_diagnostics.dart';
 import '../storyboard/service.dart';
 import 'audio_service.dart';
 import 'canvas_service.dart';
+import 'dialogue_quiet.dart';
 import 'library_service.dart';
 
 final _log = AppLogger.forModule('AudioTasks');
@@ -179,6 +181,7 @@ class ProductionAudioGenerateOrchestrator {
       modelId == freeVideoMusicModel
           ? AudioRequestDefaults(
               seconds: ConfigValue(freeVideoMusicSeconds(clip.durationMs)),
+              quiet: await _dialogueQuiet(service, clip),
             )
           : const AudioRequestDefaults(),
     );
@@ -196,6 +199,33 @@ class ProductionAudioGenerateOrchestrator {
       ),
     );
     return ProductionAudioPreview(service.novelId, node.id, clip.id, request);
+  }
+
+  /// 配乐要避让的台词区间：读片段自己的台词（提取过就用提取结果，没有就用场次
+  /// 对白），按片段时长估算。片段没有时长或台词时返回空，不编造时间。
+  Future<List<QuietSpan>> _dialogueQuiet(
+    ProductionCanvasService service,
+    ProductionClipRow clip,
+  ) async {
+    final durationMs = clip.durationMs;
+    if (durationMs == null || durationMs <= 0) {
+      return const [];
+    }
+    try {
+      final dialogue = await service.dialogues.extract(clip);
+      return estimateDialogueSpans(
+        dialogue.lines.map((line) => line.text),
+        durationMs: durationMs,
+      );
+    } catch (error, stack) {
+      // 避让是增强项：台词读不出来时照常生成，只是不压低，不能因此挡住配乐。
+      _log.error(
+        'Audio dialogue quiet skipped clipId=${clip.id} type=${error.runtimeType}',
+        error: error,
+        stackTrace: stack,
+      );
+      return const [];
+    }
   }
 
   Future<void> run(

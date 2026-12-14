@@ -203,6 +203,10 @@ class AudioCapabilities {
         request.references.isNotEmpty) {
       throw const AudioException('invalid_reference');
     }
+    // 避让区间是引擎侧的后处理参数，模型不支持时不能静默丢掉用户的意图。
+    if (request.parameters.quiet.isNotEmpty && !model.supportsDialogueDucking) {
+      throw const AudioException('invalid_config');
+    }
     validateSelection(request.references.map((r) => r.kind));
     for (final ref in request.references) {
       validateReference(ref);

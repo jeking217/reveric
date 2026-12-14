@@ -574,6 +574,7 @@
   "screenplay.production.audioReferenceFormat": "This model does not support the reference format. Ogg audio must use Opus.",
   "screenplay.production.audioPrompt": "Describe the voice, sound effects, or audio you want to create…",
   "screenplay.production.audioFollowsClip": "The score follows the clip length ({seconds}s) and fades out at the end.",
+  "screenplay.production.audioDucksDialogue": "The score is lowered under the dialogue of this clip.",
   "screenplay.production.audioImagePrompt": "Enter only the words to be spoken. The image guides the voice.",
   "screenplay.production.audioReferenceHint": "Up to {audio} audio clips ({seconds}s each) or {images} image; {mb} MB per file.",
   "screenplay.production.audioPromptLength": "Enter a prompt within this model’s character limit.",
