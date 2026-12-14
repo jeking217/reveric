@@ -573,6 +573,7 @@
   "screenplay.production.audioReferenceDuration": "参考音频超过当前模型的时长限制，或无法读取时长。",
   "screenplay.production.audioReferenceFormat": "当前模型不支持此参考格式，Ogg 音频须使用 Opus 编码。",
   "screenplay.production.audioPrompt": "描述想生成的人声、音效或音频…",
+  "screenplay.production.audioFollowsClip": "配乐时长跟随片段（{seconds} 秒），结尾自动淡出。",
   "screenplay.production.audioImagePrompt": "仅填写需要朗读的台词，图片用于参考声音。",
   "screenplay.production.audioReferenceHint": "最多 {audio} 段音频（每段 {seconds} 秒）或 {images} 张图片；每个文件不超过 {mb} MB。",
   "screenplay.production.audioPromptLength": "请填写提示词，并保持在当前模型的字数限制内。",

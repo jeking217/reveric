@@ -32,6 +32,7 @@ import '../../../shared/models/ai_provider.dart';
 import '../../../shared/models/audio/request.dart';
 import '../../../shared/models/audio/settings.dart';
 import '../../../shared/models/audio/channels.dart';
+import '../../../shared/models/audio/freevideo.dart';
 import '../../../shared/services/production/audio_generate_orchestrator.dart';
 import '../../../shared/models/video/request.dart';
 import '../../../shared/providers/novel_providers.dart';
@@ -598,6 +599,22 @@ class _AudioForm extends HookConsumerWidget {
                     },
                   ),
                   style: typo.uiTiny.copyWith(color: colors.textMuted),
+                ),
+              // 配乐时长由片段决定，节点上没有秒数控件；有明确时长才报数。
+              if (model.$2 == freeVideoMusicModel &&
+                  (initial.clip.durationMs ?? 0) > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: RevericSpacing.xxs),
+                  child: Text(
+                    context.t(
+                      LocaleKeys.productionAudioFollowsClip,
+                      namedArgs: {
+                        'seconds': (initial.clip.durationMs! / 1000)
+                            .toStringAsFixed(1),
+                      },
+                    ),
+                    style: typo.uiTiny.copyWith(color: colors.textMuted),
+                  ),
                 ),
               if (error.value != null)
                 Padding(
