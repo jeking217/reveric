@@ -29,16 +29,21 @@ import 'support.dart' show productionRun;
 /// 一镜的历史版本：每次重新生成的结果都留在这里，采用哪一条由用户决定。
 ///
 /// 列表只认「已完成且已保存结果」的任务；切走或删掉一条都不会影响其他版本。
+/// 点一行先看这一条（[onPreview] 由预览窗口给），看完再决定要不要「采用」。
 class ProductionClipVersionPanel extends HookConsumerWidget {
   const ProductionClipVersionPanel({
     super.key,
     required this.service,
     required this.node,
     required this.clip,
+    this.onPreview,
   });
   final ProductionCanvasService service;
   final CanvasNode node;
   final ProductionClipRow clip;
+
+  /// 点历史版本时先看一眼这一条结果；为 null 时整行不可点。
+  final void Function(String assetId)? onPreview;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -182,6 +187,7 @@ class ProductionClipVersionPanel extends HookConsumerWidget {
                       final task = versions[index];
                       final assetId = task.resultAssetId!;
                       final current = assetId == adopted;
+                      final preview = onPreview;
                       return _VersionRow(
                         key: ValueKey(task.id),
                         service: service,
@@ -189,6 +195,7 @@ class ProductionClipVersionPanel extends HookConsumerWidget {
                         // 最新的一条排在最前面，版本号按生成先后从 V1 编起。
                         version: versions.length - index,
                         current: current,
+                        onOpen: preview == null ? null : () => preview(assetId),
                         onAdopt: current ? null : () => adopt(task),
                         onDelete: () => remove(task),
                       );
@@ -202,13 +209,17 @@ class ProductionClipVersionPanel extends HookConsumerWidget {
 }
 
 /// 一行历史版本：缩略图 + 版本号 + 完整时间 + 当前标记 + 采用/删除。
-class _VersionRow extends StatelessWidget {
+///
+/// 整行可点：先预览这一条结果，不改变片段采用的素材。悬停给底色，
+/// 右侧的「采用」与删除各自吃掉自己的点击。
+class _VersionRow extends HookWidget {
   const _VersionRow({
     super.key,
     required this.service,
     required this.task,
     required this.version,
     required this.current,
+    required this.onOpen,
     required this.onAdopt,
     required this.onDelete,
   });
@@ -218,6 +229,7 @@ class _VersionRow extends StatelessWidget {
   /// 从最新往前排的版本号：最早的一条是 V1。
   final int version;
   final bool current;
+  final VoidCallback? onOpen;
   final VoidCallback? onAdopt;
   final VoidCallback onDelete;
 
@@ -225,67 +237,82 @@ class _VersionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: RevericSpacing.xs,
-        vertical: RevericSpacing.xxs,
-      ),
-      // 行高与图标按钮一致：「当前」徽标和「采用」按钮两种行才一样高。
-      child: SizedBox(
-        height: 32,
-        child: Row(
-          children: [
-            SizedBox.square(
-              dimension: 28,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(RevericRadius.small),
-                child: ColoredBox(
-                  color: colors.surfaceDim,
-                  child: ProductionAssetThumb(
-                    service: service,
-                    assetId: task.resultAssetId!,
+    final hovered = useState(false);
+    return MouseRegion(
+      cursor: onOpen == null ? MouseCursor.defer : SystemMouseCursors.click,
+      onEnter: (_) => hovered.value = true,
+      onExit: (_) => hovered.value = false,
+      child: GestureDetector(
+        onTap: onOpen,
+        behavior: HitTestBehavior.opaque,
+        child: ColoredBox(
+          color: hovered.value && onOpen != null
+              ? colors.surfaceDim
+              : Colors.transparent,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: RevericSpacing.xs,
+              vertical: RevericSpacing.xxs,
+            ),
+            // 行高与图标按钮一致：「当前」徽标和「采用」按钮两种行才一样高。
+            child: SizedBox(
+              height: 32,
+              child: Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 28,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(RevericRadius.small),
+                      child: ColoredBox(
+                        color: colors.surfaceDim,
+                        child: ProductionAssetThumb(
+                          service: service,
+                          assetId: task.resultAssetId!,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: RevericSpacing.xs),
+                  Text(
+                    context.t(
+                      LocaleKeys.productionVersionsNumber,
+                      namedArgs: {'number': '$version'},
+                    ),
+                    style: typo.uiTiny.copyWith(
+                      color: colors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: RevericSpacing.xs),
+                  // 完整时间不省略年份：跨天的版本靠它才认得出是哪一次生成。
+                  Expanded(
+                    child: Text(
+                      _stamp(task.completedAt ?? task.createdAt),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: typo.uiTiny.copyWith(color: colors.textSubtle),
+                    ),
+                  ),
+                  if (current)
+                    RevericBadge(
+                      label: context.t(LocaleKeys.productionVersionsCurrent),
+                      color: colors.accent,
+                    )
+                  else
+                    RevericButton.text(
+                      label: context.t(LocaleKeys.productionVersionsAdopt),
+                      size: RevericButtonSize.compact,
+                      onPressed: onAdopt,
+                    ),
+                  RevericIconButton(
+                    icon: RevericIcons.delete_outline,
+                    tooltip: context.t(LocaleKeys.productionVersionsDeleteHint),
+                    onPressed: onDelete,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: RevericSpacing.xs),
-            Text(
-              context.t(
-                LocaleKeys.productionVersionsNumber,
-                namedArgs: {'number': '$version'},
-              ),
-              style: typo.uiTiny.copyWith(
-                color: colors.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(width: RevericSpacing.xs),
-            // 完整时间不省略年份：跨天的版本靠它才认得出是哪一次生成。
-            Expanded(
-              child: Text(
-                _stamp(task.completedAt ?? task.createdAt),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: typo.uiTiny.copyWith(color: colors.textSubtle),
-              ),
-            ),
-            if (current)
-              RevericBadge(
-                label: context.t(LocaleKeys.productionVersionsCurrent),
-                color: colors.accent,
-              )
-            else
-              RevericButton.text(
-                label: context.t(LocaleKeys.productionVersionsAdopt),
-                size: RevericButtonSize.compact,
-                onPressed: onAdopt,
-              ),
-            RevericIconButton(
-              icon: RevericIcons.delete_outline,
-              tooltip: context.t(LocaleKeys.productionVersionsDeleteHint),
-              onPressed: onDelete,
-            ),
-          ],
+          ),
         ),
       ),
     );

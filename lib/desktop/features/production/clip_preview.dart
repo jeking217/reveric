@@ -150,6 +150,23 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
     _watchAdopted();
   }
 
+  /// 点历史版本里的某一条：先看它，别急着采用。
+  ///
+  /// 另开一层预览而不是直接换当前画面：关掉就回到原来那一条，
+  /// 片段采用的素材不会被看片顺手改掉。
+  void _openVersion(String assetId) {
+    final target = _targets[_index];
+    unawaited(
+      previewProductionClip(
+        context,
+        service: widget.service,
+        targets: [(node: target.node, clip: target.clip, assetId: assetId)],
+        index: 0,
+        followAdopted: false,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<_ResolvedTarget>(
@@ -219,6 +236,7 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
                   service: widget.service,
                   node: target.node,
                   clip: clip,
+                  onPreview: _openVersion,
                 ),
               ),
             ],
