@@ -1,4 +1,4 @@
-// 职责: 片段预览底部的问题反馈与问题记录 — 保存只入库，提交同时驱动智能体处理。
+// 职责: 片段预览底部的问题反馈与问题记录 — 保存只入库，提交同时驱动智能体处理，记录可删除。
 // 关联文件:
 //   lib/desktop/features/production/clip_preview.dart
 //   lib/desktop/features/asset/media_preview.dart
@@ -170,6 +170,46 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
       );
     }
 
+    /// 删掉一条不再需要的问题记录：只从列表里撤掉，片段与提示词都不动。
+    Future<void> remove(ProductionClipIssueRow issue) async {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(context.t(LocaleKeys.productionPreviewIssueDeleteTitle)),
+          content: Text(
+            context.t(LocaleKeys.productionPreviewIssueDeleteDetail),
+          ),
+          actions: [
+            RevericButton.text(
+              label: context.t(LocaleKeys.commonCancel),
+              onPressed: () => Navigator.pop(dialogContext, false),
+            ),
+            RevericButton.primary(
+              label: context.t(LocaleKeys.commonDelete),
+              onPressed: () => Navigator.pop(dialogContext, true),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) {
+        return;
+      }
+      await productionRun(context, () async {
+        await service.issues.remove(issue.id);
+      });
+      if (!context.mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: DialogToast(
+            variant: DialogToastVariant.success,
+            child: Text(context.t(LocaleKeys.productionPreviewIssueDeleted)),
+          ),
+        ),
+      );
+    }
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -326,6 +366,7 @@ class ProductionClipIssuePanel extends HookConsumerWidget {
                                     issue: issue,
                                     onTap: () => openDetail(issue),
                                     onHandle: () => handle(issue),
+                                    onDelete: () => remove(issue),
                                   );
                                 },
                               ),
@@ -368,8 +409,10 @@ class _SectionTitle extends StatelessWidget {
 }
 
 const double _indexWidth = 44;
-const double _statusWidth = 64;
-const double _actionWidth = 56;
+const double _statusWidth = 60;
+
+/// 操作列：处理 / 查看的文字按钮 + 删除图标，两者占一格，右侧对齐。
+const double _actionWidth = 76;
 
 class _IssueTableHeader extends StatelessWidget {
   const _IssueTableHeader({
@@ -415,18 +458,20 @@ class _IssueTableHeader extends StatelessWidget {
   }
 }
 
-/// 单条问题：整行可点开详情，右侧是处理 / 查看入口。
+/// 单条问题：整行可点开详情，右侧是处理 / 查看入口与删除。
 class _IssueRow extends StatelessWidget {
   const _IssueRow({
     required this.index,
     required this.issue,
     required this.onTap,
     required this.onHandle,
+    required this.onDelete,
   });
   final int index;
   final ProductionClipIssueRow issue;
   final VoidCallback onTap;
   final VoidCallback onHandle;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -470,37 +515,58 @@ class _IssueRow extends StatelessWidget {
             ),
             SizedBox(
               width: _actionWidth,
-              child: processing
-                  ? const Align(
-                      alignment: Alignment.centerRight,
-                      child: SizedBox.square(
-                        dimension: 12,
-                        child: CircularProgressIndicator(strokeWidth: 1.6),
-                      ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (processing)
+                    const SizedBox.square(
+                      dimension: 12,
+                      child: CircularProgressIndicator(strokeWidth: 1.6),
                     )
-                  : Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        onPressed: handled ? onTap : onHandle,
-                        style: TextButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: const Size(0, 24),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  else
+                    TextButton(
+                      onPressed: handled ? onTap : onHandle,
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 24),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        context.t(
+                          handled
+                              ? LocaleKeys.productionPreviewIssueView
+                              : LocaleKeys.productionPreviewIssueHandle,
                         ),
-                        child: Text(
-                          context.t(
-                            handled
-                                ? LocaleKeys.productionPreviewIssueView
-                                : LocaleKeys.productionPreviewIssueHandle,
-                          ),
-                          style: typo.uiTiny.copyWith(
-                            color: handled
-                                ? colors.textSecondary
-                                : colors.accent,
-                          ),
+                        style: typo.uiTiny.copyWith(
+                          color: handled ? colors.textSecondary : colors.accent,
                         ),
                       ),
                     ),
+                  const SizedBox(width: RevericSpacing.xxs),
+                  // 处理中的记录不给删：智能体还等着把结论写回这一行。
+                  Tooltip(
+                    message: context.t(
+                      processing
+                          ? LocaleKeys.productionPreviewIssueDeleteBusy
+                          : LocaleKeys.productionPreviewIssueDeleteHint,
+                    ),
+                    child: InkWell(
+                      onTap: processing ? null : onDelete,
+                      borderRadius: BorderRadius.circular(RevericRadius.small),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: RevericIcon(
+                          RevericIcons.delete_outline,
+                          size: 14,
+                          color: processing
+                              ? colors.textMuted
+                              : colors.textSubtle,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

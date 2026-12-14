@@ -25,7 +25,8 @@ typedef ProductionPromptApply =
 /// 1. 预览窗口提交问题只落库（pending），不触发任何处理，便于后期批量处理。
 /// 2. 点「处理」把记录置为 processing，交给分镜修复智能体读该片段内容，
 ///    直接产出修复后的提示词与台词并写回片段，而不只是给建议。
-/// 3. 处理结束写回 resolved（含修改说明）/ failed（含原因），记录只增不删。
+/// 3. 处理结束写回 resolved（含修改说明）/ failed（含原因）。
+/// 4. 预览里可以删掉一条不再需要的问题：只把行标删，处理中的记录不给删。
 class ProductionIssueService {
   ProductionIssueService(this.db);
   final NovelContentDatabase db;
@@ -50,6 +51,17 @@ class ProductionIssueService {
       throw ArgumentError.value(content, 'content', 'issue content is empty');
     }
     return db.productionIssueDao.insertIssue(clipId, text);
+  }
+
+  /// 删掉一条问题记录：只是从预览的列表里撤掉，行仍留在库里。
+  ///
+  /// 处理中的记录不删 —— 智能体回写状态时按「未删除」过滤，删了结论就无处可写。
+  Future<void> remove(String issueId) async {
+    final issue = await db.productionIssueDao.getById(issueId);
+    if (issue == null || issue.status == statusProcessing) {
+      return;
+    }
+    await db.productionIssueDao.softDelete(issueId);
   }
 
   /// 让分镜修复智能体处理一条问题：先置处理中，再把修复结果写回片段。

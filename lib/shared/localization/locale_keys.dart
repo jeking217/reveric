@@ -620,6 +620,16 @@ abstract final class LocaleKeys {
       'screenplay.production.previewIssueResult';
   static const productionPreviewIssueNoResult =
       'screenplay.production.previewIssueNoResult';
+  static const productionPreviewIssueDeleteHint =
+      'screenplay.production.previewIssueDeleteHint';
+  static const productionPreviewIssueDeleteTitle =
+      'screenplay.production.previewIssueDeleteTitle';
+  static const productionPreviewIssueDeleteDetail =
+      'screenplay.production.previewIssueDeleteDetail';
+  static const productionPreviewIssueDeleted =
+      'screenplay.production.previewIssueDeleted';
+  static const productionPreviewIssueDeleteBusy =
+      'screenplay.production.previewIssueDeleteBusy';
   static const productionVersionsTitle =
       'screenplay.production.previewVersions';
   static const productionVersionsEmpty =

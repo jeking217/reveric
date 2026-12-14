@@ -18,7 +18,7 @@ class ProductionIssueDao extends DatabaseAccessor<NovelContentDatabase>
     with _$ProductionIssueDaoMixin {
   ProductionIssueDao(super.db);
 
-  /// 按提交先后列出该片段的有效问题记录。
+  /// 按提交时间倒序列出该片段的有效问题记录：最新的一条排在最前面。
   Future<List<ProductionClipIssueRow>> issuesFor(String clipId) {
     return (select(productionClipIssues)
           ..where(
@@ -26,11 +26,11 @@ class ProductionIssueDao extends DatabaseAccessor<NovelContentDatabase>
                 table.clipId.equals(clipId) &
                 table.deletedAt.equals(notDeletedSentinel),
           )
-          ..orderBy([(table) => OrderingTerm.asc(table.createdAt)]))
+          ..orderBy(newestFirst))
         .get();
   }
 
-  /// 预览面板按片段订阅，提交或处理完成时列表随之刷新。
+  /// 预览面板按片段订阅，提交或处理完成时列表随之刷新；同样新在前。
   Stream<List<ProductionClipIssueRow>> watchFor(String clipId) {
     return (select(productionClipIssues)
           ..where(
@@ -38,7 +38,7 @@ class ProductionIssueDao extends DatabaseAccessor<NovelContentDatabase>
                 table.clipId.equals(clipId) &
                 table.deletedAt.equals(notDeletedSentinel),
           )
-          ..orderBy([(table) => OrderingTerm.asc(table.createdAt)]))
+          ..orderBy(newestFirst))
         .watch();
   }
 
@@ -49,6 +49,12 @@ class ProductionIssueDao extends DatabaseAccessor<NovelContentDatabase>
         ))
         .getSingleOrNull();
   }
+
+  /// 提交时间倒序；同一秒提交的多条按写入顺序（rowid）再排一次，次序才稳定。
+  List<OrderClauseGenerator<$ProductionClipIssuesTable>> get newestFirst => [
+    (table) => OrderingTerm.desc(table.createdAt),
+    (_) => OrderingTerm.desc(const CustomExpression<int>('rowid')),
+  ];
 
   /// 当前作品全部有效问题记录，按提交先后排列。
   ///
@@ -110,6 +116,21 @@ class ProductionIssueDao extends DatabaseAccessor<NovelContentDatabase>
             status: status == null ? const Value.absent() : Value(status),
             result: result == null ? const Value.absent() : Value(result),
             updatedAt: Value(DateTime.now()),
+          ),
+        );
+  }
+
+  /// 软删一条问题记录：行留在库里，只是不再出现在列表与订阅里。
+  Future<void> softDelete(String id) {
+    final now = DateTime.now();
+    return (update(productionClipIssues)..where(
+          (table) =>
+              table.id.equals(id) & table.deletedAt.equals(notDeletedSentinel),
+        ))
+        .write(
+          ProductionClipIssuesCompanion(
+            deletedAt: Value(now),
+            updatedAt: Value(now),
           ),
         );
   }
