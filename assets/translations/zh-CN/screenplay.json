@@ -370,6 +370,7 @@
   "screenplay.production.previewIssueResult": "处理结果",
   "screenplay.production.previewIssueNoResult": "尚未处理",
   "screenplay.production.previewVersions": "历史版本",
+  "screenplay.production.previewVersionsNumber": "V{number}",
   "screenplay.production.previewVersionsEmpty": "还没有更多历史版本",
   "screenplay.production.previewVersionsAdopt": "采用",
   "screenplay.production.previewVersionsCurrent": "当前",

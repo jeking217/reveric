@@ -370,6 +370,7 @@
   "screenplay.production.previewIssueResult": "Result",
   "screenplay.production.previewIssueNoResult": "Not handled yet",
   "screenplay.production.previewVersions": "Versions",
+  "screenplay.production.previewVersionsNumber": "V{number}",
   "screenplay.production.previewVersionsEmpty": "No other versions yet",
   "screenplay.production.previewVersionsAdopt": "Use",
   "screenplay.production.previewVersionsCurrent": "Current",

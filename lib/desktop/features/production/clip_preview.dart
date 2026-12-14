@@ -203,10 +203,9 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
           footer: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 反馈与记录等宽各占一半；历史版本按右侧台词面板的宽度收一栏，
-              // 位置正好在台词清单下面。
+              // 问题反馈与记录占媒体那一列的宽度；历史版本按右侧台词面板的宽度
+              // 固定一栏，右边界与上方的台词面板对齐，正好落在它下面。
               Expanded(
-                flex: 3,
                 child: ProductionClipIssuePanel(
                   service: widget.service,
                   node: target.node,
@@ -214,7 +213,8 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
                 ),
               ),
               const SizedBox(width: RevericSpacing.lg),
-              Expanded(
+              SizedBox(
+                width: mediaPreviewDetailWidth,
                 child: ProductionClipVersionPanel(
                   service: widget.service,
                   node: target.node,

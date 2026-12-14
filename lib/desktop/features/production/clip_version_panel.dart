@@ -186,6 +186,8 @@ class ProductionClipVersionPanel extends HookConsumerWidget {
                         key: ValueKey(task.id),
                         service: service,
                         task: task,
+                        // 最新的一条排在最前面，版本号按生成先后从 V1 编起。
+                        version: versions.length - index,
                         current: current,
                         onAdopt: current ? null : () => adopt(task),
                         onDelete: () => remove(task),
@@ -199,18 +201,22 @@ class ProductionClipVersionPanel extends HookConsumerWidget {
   }
 }
 
-/// 一行历史版本：缩略图 + 时间 + 当前标记 + 采用/删除。
+/// 一行历史版本：缩略图 + 版本号 + 完整时间 + 当前标记 + 采用/删除。
 class _VersionRow extends StatelessWidget {
   const _VersionRow({
     super.key,
     required this.service,
     required this.task,
+    required this.version,
     required this.current,
     required this.onAdopt,
     required this.onDelete,
   });
   final ProductionCanvasService service;
   final GenerationTask task;
+
+  /// 从最新往前排的版本号：最早的一条是 V1。
+  final int version;
   final bool current;
   final VoidCallback? onAdopt;
   final VoidCallback onDelete;
@@ -243,6 +249,18 @@ class _VersionRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: RevericSpacing.xs),
+            Text(
+              context.t(
+                LocaleKeys.productionVersionsNumber,
+                namedArgs: {'number': '$version'},
+              ),
+              style: typo.uiTiny.copyWith(
+                color: colors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: RevericSpacing.xs),
+            // 完整时间不省略年份：跨天的版本靠它才认得出是哪一次生成。
             Expanded(
               child: Text(
                 _stamp(task.completedAt ?? task.createdAt),
@@ -274,12 +292,9 @@ class _VersionRow extends StatelessWidget {
   }
 }
 
-/// 版本时间：当天只写时分，跨天带上月日，列表里不需要年份。
+/// 版本时间：`yyyy-MM-dd HH:mm`，年份不省。
 String _stamp(DateTime time) {
   String two(int value) => value.toString().padLeft(2, '0');
-  final now = DateTime.now();
-  final clock = '${two(time.hour)}:${two(time.minute)}';
-  final sameDay =
-      time.year == now.year && time.month == now.month && time.day == now.day;
-  return sameDay ? clock : '${two(time.month)}-${two(time.day)} $clock';
+  return '${time.year}-${two(time.month)}-${two(time.day)} '
+      '${two(time.hour)}:${two(time.minute)}';
 }

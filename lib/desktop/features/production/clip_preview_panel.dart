@@ -109,7 +109,15 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
         if (row.content.trim().isNotEmpty) row,
     ];
     useEffect(() {
-      if (!stored.hasData || storedKnown) {
+      if (!stored.hasData) {
+        return null;
+      }
+      // 已经有记录：提示词可能又变过（人工改、重新生成），按同一套规则重算一遍。
+      // 旧版解析留下的记录也在这里被校正；智能体提取过的那份服务里会保留。
+      if (storedKnown) {
+        unawaited(
+          dialogue.refreshAfterPromptChange(current).catchError((Object _) {}),
+        );
         return null;
       }
       var cancelled = false;

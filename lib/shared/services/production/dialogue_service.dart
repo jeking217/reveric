@@ -130,6 +130,9 @@ class ProductionDialogueService {
   /// 重算没算出台词只是「提示词里没有」，不代表这一段确认无台词：只清记录，
   /// 让场次对白的兜底显示继续生效。提示词自己声明这一镜没有人说话时例外，
   /// 直接写成「确认无台词」，避免预览继续列整场对白。
+  ///
+  /// 重算结果与库里一致时不写库：预览每次打开都会调它校正旧记录，
+  /// 无变化的重复写入会白白刷一遍行 id 和更新时间。
   Future<void> refreshAfterPromptChange(ProductionClipRow clip) async {
     final silent = clip.kind == 'video' && promptDeclaresSilent(clip.prompt);
     final rows = await stored(clip.id);
@@ -141,10 +144,14 @@ class ProductionDialogueService {
       return;
     }
     final result = await explicit(clip);
+    final source = result.source ?? sourcePrompt;
+    if (_unchanged(rows, result.lines, source: source, silent: silent)) {
+      return;
+    }
     await _dao.replaceFor(
       clip.id,
       result.lines,
-      source: result.source ?? sourcePrompt,
+      source: source,
       markEmpty: silent,
     );
   }
@@ -240,6 +247,38 @@ class ProductionDialogueService {
       return;
     }
     await _dao.replaceFor(clip.id, result.lines, source: sourcePrompt);
+  }
+
+  /// 重算结果和库里一致时不必重写：预览每次打开都会校正旧记录，
+  /// 无变化的重复写入只会平白刷新行 id 与更新时间。
+  bool _unchanged(
+    List<ProductionClipDialogueRow> rows,
+    List<ProductionDialogueLine> lines, {
+    required String source,
+    required bool silent,
+  }) {
+    final active = [
+      for (final row in rows)
+        if (row.content.trim().isNotEmpty) row,
+    ];
+    if (lines.isEmpty) {
+      // 空结果本该没有行；声明无台词时反过来要留一行空占位。
+      return silent ? rows.isNotEmpty && active.isEmpty : rows.isEmpty;
+    }
+    if (active.length != lines.length) {
+      return false;
+    }
+    for (var index = 0; index < lines.length; index++) {
+      final row = active[index];
+      final line = lines[index];
+      if (row.source != source ||
+          row.content != line.text ||
+          row.characterId != line.characterId ||
+          row.speaker != (line.character ?? '')) {
+        return false;
+      }
+    }
+    return true;
   }
 
   Future<Map<String, String>> _characterNames() async {

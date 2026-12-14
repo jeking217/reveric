@@ -33,7 +33,8 @@ import 'support.dart' show productionRun;
 
 /// 预览底部：左侧提交问题，右侧列出该片段的全部问题记录，两栏等宽。
 ///
-/// 历史版本栏由预览窗口并排放在这个面板右边，三者各占一份宽度。
+/// 历史版本栏由预览窗口并排放在这个面板右边，按台词面板的宽度固定，
+/// 右边界与上方台词面板对齐；问题反馈与记录分剩下的宽度。
 /// 面板高度由预览窗口给定，问题记录列表在框内滚动。
 class ProductionClipIssuePanel extends HookConsumerWidget {
   const ProductionClipIssuePanel({

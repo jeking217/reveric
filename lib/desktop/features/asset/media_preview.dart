@@ -41,7 +41,10 @@ import 'playback_controls.dart';
 final _log = AppLogger.forModule('MediaPreview');
 
 /// 详情面板的固定宽度。
-const _detailWidth = 340.0;
+///
+/// 底部面板（问题反馈 / 历史版本）要跟它右边界对齐时也引用这个值，
+/// 上下两栏才不会一宽一窄。
+const mediaPreviewDetailWidth = 340.0;
 
 /// 媒体下方的控制条与快捷键提示约占这么高，详情面板按它跟媒体列等高。
 const _controlsGutter = 56.0;
@@ -206,7 +209,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
     // 详情面板占右侧固定宽度，媒体可用宽度相应让出，窄窗口下先保媒体比例。
     final detailGutter = detail == null
         ? 0.0
-        : _detailWidth + RevericSpacing.lg;
+        : mediaPreviewDetailWidth + RevericSpacing.lg;
     final maxWidth = math.min(
       RevericSizes.mediaPreviewMaxWidth,
       screen.width * 0.8 - detailGutter,
@@ -452,7 +455,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
                         // 音频画面矮，面板单独给到可读高度，不跟着画面一起压扁；
                         // 有底部面板时再按窗口剩余高度封顶，整窗不出现滚动条。
                         SizedBox(
-                          width: _detailWidth,
+                          width: mediaPreviewDetailWidth,
                           height: footer == null
                               ? math.max(
                                   mediaHeight + _controlsGutter,

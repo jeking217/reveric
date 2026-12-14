@@ -624,6 +624,8 @@ abstract final class LocaleKeys {
       'screenplay.production.previewVersions';
   static const productionVersionsEmpty =
       'screenplay.production.previewVersionsEmpty';
+  static const productionVersionsNumber =
+      'screenplay.production.previewVersionsNumber';
   static const productionVersionsAdopt =
       'screenplay.production.previewVersionsAdopt';
   static const productionVersionsCurrent =
