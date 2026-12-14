@@ -104,6 +104,12 @@ bool _isFailed(GenerationTask task) => const {
   GenerationTaskStatus.cancelled,
 }.contains(task.status);
 
+/// 只有真跑坏或结果过期才值得重来；已取消是用户主动停的，再给重试入口只会误触。
+bool _isRetryable(GenerationTask task) => const {
+  GenerationTaskStatus.failed,
+  GenerationTaskStatus.expired,
+}.contains(task.status);
+
 /// 缩略图与结果预览都靠这份资产路径，没有文件的任务不给预览入口。
 bool _hasResultFile(GenerationTask task, Map<String, AssetRow> assetsById) {
   final assetId = task.resultAssetId;
@@ -437,7 +443,7 @@ class ChatProductionTasksPanel extends HookConsumerWidget {
                                 ? () => openPreview(task)
                                 : null,
                             onRetry:
-                                _isFailed(task) &&
+                                _isRetryable(task) &&
                                     nodeByClip.containsKey(task.sourceId)
                                 ? () => retry(task)
                                 : null,
@@ -625,29 +631,16 @@ class _TaskRow extends HookWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 状态标签与分镜名同一行，右对齐；第二行只留集号与提交时间。
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Tooltip(
-                            message: title.isEmpty ? kind : '$kind · $title',
-                            child: Text(
-                              title.isEmpty
-                                  ? context.t(
-                                      LocaleKeys.productionTasksUntitled,
-                                    )
-                                  : title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: typo.uiSmall.copyWith(
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: RevericSpacing.xs),
-                        RevericBadge(label: statusLabel, color: statusColor),
-                      ],
+                    Tooltip(
+                      message: title.isEmpty ? kind : '$kind · $title',
+                      child: Text(
+                        title.isEmpty
+                            ? context.t(LocaleKeys.productionTasksUntitled)
+                            : title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: typo.uiSmall.copyWith(color: colors.textPrimary),
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -659,15 +652,21 @@ class _TaskRow extends HookWidget {
                   ],
                 ),
               ),
-              if (onRetry != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: RevericSpacing.xxs),
-                  child: RevericIconButton(
-                    icon: RevericIcons.arrow_clockwise,
-                    tooltip: context.t(LocaleKeys.productionTasksRetry),
-                    onPressed: onRetry,
-                  ),
-                ),
+              const SizedBox(width: RevericSpacing.xs),
+              // 状态竖排在右端：徽标在上，重试紧接着挂在徽标正下方，不与徽标并排。
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  RevericBadge(label: statusLabel, color: statusColor),
+                  if (onRetry != null)
+                    RevericIconButton(
+                      icon: RevericIcons.arrow_clockwise,
+                      tooltip: context.t(LocaleKeys.productionTasksRetry),
+                      onPressed: onRetry,
+                    ),
+                ],
+              ),
             ],
           ),
         ),
