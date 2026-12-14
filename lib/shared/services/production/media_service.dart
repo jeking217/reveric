@@ -187,14 +187,22 @@ class MediaService {
   ///
   /// 资产链路只接受 wav/mp3 且要求「无视频轨」，而外部引擎常把配乐装在 mp4 容器里
   /// 返回，且语音类资产后续要做波形与转写，统一成 PCM 最省事。
+  ///
+  /// [maxSeconds] 非空时在同一次编码里裁到该长度；[fadeOutSeconds] 会在结尾做等长
+  /// 淡出——配乐引擎有 10 秒下限，短镜头必须裁开并淡出，否则会盖到下一个镜头。
   Future<EncodedMedia> extractWave(
     String input, {
+    double? maxSeconds,
+    double fadeOutSeconds = 0,
     MediaCancellation? cancellation,
   }) async {
     final token = cancellation ?? MediaCancellation();
     if (!(await probe(input, cancellation: token)).hasAudio) {
       throw const MediaException(MediaFailure.no_audio);
     }
+    final fade = maxSeconds == null
+        ? 0.0
+        : fadeOutSeconds.clamp(0.0, maxSeconds);
     return _transform(input, '.wav', [
       '-i',
       input,
@@ -207,6 +215,13 @@ class MediaService {
       '48000',
       '-c:a',
       'pcm_s16le',
+      if (maxSeconds != null) ...['-t', maxSeconds.toStringAsFixed(3)],
+      if (fade > 0)
+        ...[
+          '-af',
+          'afade=t=out:st=${(maxSeconds! - fade).toStringAsFixed(3)}'
+              ':d=${fade.toStringAsFixed(3)}',
+        ],
     ], token);
   }
 

@@ -91,7 +91,8 @@ void main() {
   final bytes = Uint8List.fromList(List.generate(64, (i) => i));
   AudioTaskService jobs(
     ProductionAudioInvoke invoke, {
-    Future<Uint8List> Function(app.AiProvider, Uri)? download,
+    Future<Uint8List> Function(app.AiProvider, Uri, {double? seconds})?
+    download,
     ProductionAudioQuery? query,
     Duration pollInterval = Duration.zero,
   }) {
@@ -102,7 +103,7 @@ void main() {
       invoke: invoke,
       query: query,
       pollInterval: pollInterval,
-      download: download ?? (_, _) async => bytes,
+      download: download ?? (_, _, {double? seconds}) async => bytes,
       beforeCreate: results.beforeCreate,
       beforeSubmit: results.beforeSubmit,
       recoverSources: results.recover,
@@ -380,7 +381,7 @@ void main() {
           url: Uri.parse('https://cdn.example/audio.wav'),
           providerTaskId: id,
         ),
-        download: (_, _) async {
+        download: (_, _, {double? seconds}) async {
           if (++downloads == 1) {
             throw const AudioException('audio_output_unavailable');
           }
@@ -674,7 +675,7 @@ void main() {
           Uint8List(0),
           url: Uri.https('outputs.example', '/result.wav'),
         ),
-        download: (_, _) {
+        download: (_, _, {double? seconds}) {
           entered.complete();
           return downloaded.future;
         },
@@ -1208,7 +1209,7 @@ void main() {
       var downloads = 0;
       final restarted = jobs(
         (_, _, _, _) async => throw StateError('Never regenerate'),
-        download: (_, url) async {
+        download: (_, url, {double? seconds}) async {
           downloads++;
           expect(url, Uri.https('outputs.example', '/result.wav'));
           return bytes;
@@ -1283,7 +1284,7 @@ void main() {
             url: Uri.https('outputs.example', '/qwen.wav'),
           );
         },
-        download: (_, url) async {
+        download: (_, url, {double? seconds}) async {
           downloads++;
           expect(url.path, '/qwen.wav');
           return bytes;
@@ -1314,7 +1315,7 @@ void main() {
         Uint8List(0),
         url: Uri.https('outputs.example', '/audio.wav'),
       ),
-      download: (config, url) async {
+      download: (config, url, {double? seconds}) async {
         routes.add((
           config.proxyUrl,
           config.proxyUsername,
@@ -1375,7 +1376,7 @@ void main() {
           );
       final service = jobs(
         (_, _, _, _) async => throw StateError('Never regenerate'),
-        download: (_, _) async =>
+        download: (_, _, {double? seconds}) async =>
             throw const AudioException('audio_output_unavailable'),
       );
       await service.recover();

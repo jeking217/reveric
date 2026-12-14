@@ -53,7 +53,11 @@ class AudioTaskService {
   final ProductionAudioInvoke invoke;
   final ProductionAudioQuery? query;
   final Duration pollInterval;
-  final Future<Uint8List> Function(AiProvider provider, Uri url) download;
+  /// [seconds] 是这条任务请求的时长；只有需要按片段裁切的配乐下载器会用到。
+  final Future<Uint8List> Function(AiProvider provider, Uri url, {
+    double? seconds,
+  })
+  download;
   final _outputs = <String, AudioGenerationResult>{};
   final Future<void> Function(String novelId, String type, String id)
   beforeCreate;
@@ -403,7 +407,11 @@ class AudioTaskService {
     if (provider == null || provider.type != task.providerType) {
       throw const AudioException('invalid_config');
     }
-    return download(provider, Uri.parse(task.outputUrl!));
+    return download(
+      provider,
+      Uri.parse(task.outputUrl!),
+      seconds: task.audioRequest.parameters.seconds,
+    );
   }
 
   Future<void> _saveOutput(String id) async {

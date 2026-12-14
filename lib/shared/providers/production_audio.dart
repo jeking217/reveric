@@ -161,13 +161,15 @@ final audioTaskServiceProvider = Provider<AudioTaskService>((ref) {
     library: ref.watch(mediaLibraryServiceProvider),
     invoke: ref.watch(productionAudioInvokeProvider),
     query: ref.watch(productionAudioQueryProvider),
-    download: (provider, url) =>
+    download: (provider, url, {seconds}) =>
         // 配乐产物是 mp4 容器：取回后还要本机抽轨，不能走只认 https 的通用下载。
+        // 引擎有 10 秒下限，短片段在这里按请求时长裁开并淡出。
         url.path == '/freevideo/agent/v1/editor/sources/content'
             ? downloadFreeVideoMusic(
                 url,
                 provider: provider,
                 media: ref.read(mediaServiceProvider),
+                seconds: seconds,
               )
             : downloadAudioProviderOutput(url, provider: provider),
     beforeCreate: results.beforeCreate,

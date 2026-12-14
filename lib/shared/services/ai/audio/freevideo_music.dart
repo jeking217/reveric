@@ -1,5 +1,5 @@
 // 职责: 把 FreeVideo 本机配乐（ACE-Step 1.5）接入制片音频流程：提交剪辑页的
-//       music 任务、轮询状态、取件并把 mp4 容器抽成 wav。
+//       music 任务、轮询状态、取件，把 mp4 容器抽成 wav 并按片段时长裁切淡出。
 // 关联文件:
 //   lib/shared/models/audio/freevideo.dart
 //   lib/shared/services/ai/audio/client.dart
@@ -211,10 +211,14 @@ Uri freeVideoMusicContentUrl(String baseUrl, String source) => Uri.parse(
 ///
 /// 引擎的 `result.source` 指向 mp4 容器（音频在 0:a:0），而资产链路要求
 /// 「有音轨、无视频轨、格式与扩展名一致」，所以必须在本机抽轨后再交给任务服务。
+///
+/// [seconds] 是片段时长：引擎最短出 10 秒，短镜头要在同一次编码里裁掉多余部分
+/// 并淡出，否则配乐会盖到下一个镜头。
 Future<Uint8List> downloadFreeVideoMusic(
   Uri url, {
   required AiProvider provider,
   required MediaService media,
+  double? seconds,
   Future<void>? abortTrigger,
 }) async {
   final base = Uri.parse(provider.effectiveBaseUrl);
@@ -275,7 +279,11 @@ Future<Uint8List> downloadFreeVideoMusic(
       '${temporary.path}${Platform.pathSeparator}source.mp4',
     );
     await source.writeAsBytes(container, flush: true);
-    wav = await media.extractWave(source.path);
+    wav = await media.extractWave(
+      source.path,
+      maxSeconds: seconds,
+      fadeOutSeconds: 0.35,
+    );
     final data = await wav.file.readAsBytes();
     if (data.isEmpty) {
       throw const AudioException('audio_output_unavailable');
