@@ -14,12 +14,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
+import '../../../shared/logger/app_logger.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../asset/media_preview.dart';
 import 'clip_issue_panel.dart';
 import 'clip_preview_panel.dart';
 import 'clip_version_panel.dart';
+
+final _log = AppLogger.forModule('Production');
 
 /// 预览可以在同一列表里前后切换的一条片段。
 typedef ProductionPreviewTarget = ({
@@ -45,6 +48,13 @@ Future<void> previewProductionClip(
   required int index,
   bool followAdopted = true,
 }) {
+  if (index >= 0 && index < targets.length) {
+    _log.debug(
+      'preview clip open targets=${targets.length} index=$index '
+      'clip=${targets[index].clip.id} asset=${targets[index].assetId} '
+      'followAdopted=$followAdopted',
+    );
+  }
   return showDialog<void>(
     context: context,
     builder: (_) => _ClipPreviewFlow(

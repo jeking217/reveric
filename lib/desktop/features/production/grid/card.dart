@@ -16,10 +16,13 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import '../../../../shared/database/novel_content_database.dart';
 import '../../../../shared/localization/app_localization.dart';
 import '../../../../shared/localization/locale_keys.dart';
+import '../../../../shared/logger/app_logger.dart';
 import '../../../../shared/services/production/canvas_service.dart';
 import '../../../../shared/theme/theme.dart';
 import '../node_card.dart';
 import '../task_status.dart';
+
+final _log = AppLogger.forModule('Production');
 
 /// 列表条目：节点、所属片段、已解析的标题与副标题、被引用次数、可预览的结果资产。
 typedef ProductionGridEntry = ({
@@ -57,6 +60,8 @@ class ProductionGridCard extends HookWidget {
     final node = entry.node;
     final clip = entry.clip;
     final assetId = entry.previewAssetId;
+    // 只有「已采用结果的片段」才谈得上预览；其余一律进画布，不在这里开空窗。
+    final previewable = assetId != null && onPreview != null;
     final radius = BorderRadius.circular(RevericRadius.large);
     return MouseRegion(
       onEnter: (_) => hovered.value = true,
@@ -67,11 +72,15 @@ class ProductionGridCard extends HookWidget {
         borderRadius: radius,
         child: InkWell(
           onTap: () {
-            if (assetId == null || onPreview == null) {
-              onOpen();
+            _log.debug(
+              'grid card tap node=${node.id} clip=${clip?.id} '
+              'asset=${assetId ?? 'none'} action=${previewable ? 'preview' : 'canvas'}',
+            );
+            if (previewable) {
+              onPreview!();
               return;
             }
-            onPreview!();
+            onOpen();
           },
           borderRadius: radius,
           child: Padding(
@@ -96,7 +105,9 @@ class ProductionGridCard extends HookWidget {
                                   clip?.adoptedAssetId ?? node.mediaAssetId,
                               node: node.isGenerationNode ? node : null,
                             ),
-                      if (assetId != null && hovered.value)
+                      // 有结果时悬停才让位给预览；还没结果的卡片常显「进入画布」，
+                      // 免得点下去不知道会进画布还是弹东西。
+                      if (hovered.value || !previewable)
                         Positioned(
                           right: RevericSpacing.xxs,
                           bottom: RevericSpacing.xxs,
