@@ -24,11 +24,15 @@ class ProductionClipReference {
     required this.type,
     required this.role,
     this.middleFrameIndex,
+    this.asset,
     this.missing = false,
   });
 
   /// 引用的资产；来源节点还没生成结果等情况下可能为 null。
   final String? assetId;
+
+  /// 解析到的资产记录，供面板显示缩略图并打开预览；缺失时为 null。
+  final AssetRow? asset;
 
   /// 素材标题（资产名；取不到时退回来源片段名或资产 id）。
   final String title;
@@ -71,6 +75,7 @@ extension ProductionClipReferences on ProductionCanvasService {
           type: input.role.kind.name,
           role: input.role,
           middleFrameIndex: input.middleFrameIndex(inputs),
+          asset: asset,
           missing: asset == null,
         ),
       );
@@ -107,15 +112,17 @@ extension ProductionClipReferences on ProductionCanvasService {
     String voiceAssetId,
   ) async {
     String? title;
+    AssetRow? asset;
     try {
       final character = await inputCharacter(input);
       final voice = (character?.voices ?? const <CharacterVoice>[])
           .where((voice) => voice.assetId == voiceAssetId)
           .firstOrNull;
-      final asset = await library.database.assetDao.getAsset(voiceAssetId);
+      final resolved = await library.database.assetDao.getAsset(voiceAssetId);
+      asset = resolved;
       final voiceName = voice != null && voice.name.isNotEmpty
           ? voice.name
-          : asset?.name;
+          : resolved?.name;
       title = character == null || voiceName == null || voiceName.isEmpty
           ? voiceName
           : '${character.name} · $voiceName';
@@ -128,6 +135,7 @@ extension ProductionClipReferences on ProductionCanvasService {
       title: trimmed.isEmpty ? voiceAssetId : trimmed,
       type: 'audio',
       role: VideoInputRole.reference_audio,
+      asset: asset,
       missing: title == null,
     );
   }

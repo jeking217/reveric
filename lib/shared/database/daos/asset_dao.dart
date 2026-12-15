@@ -24,6 +24,7 @@ class AssetQueryFilter {
     this.includeShared = false,
     this.sharedOnly = false,
     this.type,
+    this.mediaTag,
     this.inLibraryOnly = false,
     this.favoriteOnly = false,
     this.searchQuery = '',
@@ -42,6 +43,9 @@ class AssetQueryFilter {
   /// `image` / `video` / `audio`，为空时不限类型。
   final String? type;
 
+  /// 图片素材的标签筛选（存储于 `metadata_json.attributes.tag`），为空时不限。
+  final AssetMediaTag? mediaTag;
+
   final bool inLibraryOnly;
   final bool favoriteOnly;
   final String searchQuery;
@@ -57,6 +61,7 @@ class AssetQueryFilter {
           includeShared == other.includeShared &&
           sharedOnly == other.sharedOnly &&
           type == other.type &&
+          mediaTag == other.mediaTag &&
           inLibraryOnly == other.inLibraryOnly &&
           favoriteOnly == other.favoriteOnly &&
           searchQuery == other.searchQuery &&
@@ -71,6 +76,7 @@ class AssetQueryFilter {
     includeShared,
     sharedOnly,
     type,
+    mediaTag,
     inLibraryOnly,
     favoriteOnly,
     searchQuery,
@@ -123,6 +129,17 @@ class AssetDao extends DatabaseAccessor<AppDatabase> with _$AssetDaoMixin {
     }
     if (filter.type != null) {
       predicate = predicate & t.type.equals(filter.type!);
+    }
+    final mediaTag = filter.mediaTag;
+    if (mediaTag != null) {
+      // 标签存放在 metadata_json.attributes.tag，只接受枚举名（纯字母），可直接内联。
+      predicate =
+          predicate &
+          CustomExpression<bool>(
+            "json_valid(metadata_json) = 1 AND "
+            "json_extract(metadata_json, '\$.attributes.tag') = "
+            "'${mediaTag.name}'",
+          );
     }
     if (filter.inLibraryOnly) {
       predicate = predicate & t.inLibrary.equals(true);
@@ -213,6 +230,28 @@ class AssetDao extends DatabaseAccessor<AppDatabase> with _$AssetDaoMixin {
       query.where((t) => t.inLibrary.equals(true));
     }
     return query.watch();
+  }
+
+  /// 按图片标签统计指定作品下未删除图片素材的数量，供左侧快捷筛选显示计数。
+  Stream<Map<AssetMediaTag, int>> watchImageTagCounts(String novelId) {
+    final query = select(assets)
+      ..where(
+        (t) =>
+            t.deletedAt.equals(notDeletedSentinel) &
+            t.type.equals('image') &
+            t.path.isNotNull() &
+            t.novelId.equals(novelId),
+      );
+    return query.watch().map((rows) {
+      final counts = <AssetMediaTag, int>{};
+      for (final row in rows) {
+        final tag = AssetAttributes.fromMetadata(row.metadataJson).tag;
+        if (tag != null) {
+          counts[tag] = (counts[tag] ?? 0) + 1;
+        }
+      }
+      return counts;
+    });
   }
 
   /// 作品自己最近入库的一张图片；画布没设封面时拿它当预览。不含跨作品共享资产。

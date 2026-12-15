@@ -337,6 +337,7 @@
   "screenplay.production.previewReferenceTypeImage": "图片",
   "screenplay.production.previewReferenceTypeAudio": "语音",
   "screenplay.production.previewReferenceTypeVideo": "视频",
+  "screenplay.production.previewReferencePreview": "预览素材",
   "screenplay.production.previewDialogue": "台词 {count}",
   "screenplay.production.previewDialogueScene": "来自剧本",
   "screenplay.production.previewDialoguePrompt": "从提示词识别",

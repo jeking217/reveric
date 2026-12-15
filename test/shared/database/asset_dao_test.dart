@@ -7,6 +7,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reveric/shared/database/app_database.dart';
 import 'package:reveric/shared/database/daos/asset_dao.dart';
+import 'package:reveric/shared/models/production/asset_attributes.dart';
 import 'package:reveric/shared/models/production/asset_content.dart';
 
 void main() {
@@ -243,6 +244,61 @@ void main() {
         // 软删除后计数与列表同步排除
         await db.assetDao.softDeleteAsset('a2');
         expect(await db.assetDao.watchAssetCount(allFilter).first, 2);
+      } finally {
+        await db.close();
+      }
+    },
+  );
+
+  test(
+    'image media tag filters assets and counts per tag for a work',
+    () async {
+      final db = AppDatabase.forTest(NativeDatabase.memory());
+      try {
+        Future<void> insert(String id, {String? novelId = 'work_a'}) =>
+            db.assetDao.insertAsset(
+              AssetsCompanion.insert(
+                id: id,
+                type: 'image',
+                purpose: 'production.generated',
+                novelId: Value(novelId),
+                path: Value('file_workspaces/work_a/images/$id.png'),
+                content: const Value(ImageAssetContent(mimeType: 'image/png')),
+              ),
+            );
+        await insert('img_skill');
+        await insert('img_prop');
+        await insert('img_shared', novelId: null);
+        await db.assetDao.setAttributes(
+          'img_skill',
+          const AssetAttributes(tag: AssetMediaTag.skill),
+        );
+        await db.assetDao.setAttributes(
+          'img_prop',
+          const AssetAttributes(tag: AssetMediaTag.prop),
+        );
+        await db.assetDao.setAttributes(
+          'img_shared',
+          const AssetAttributes(tag: AssetMediaTag.prop),
+        );
+
+        final skillOnly = await db.assetDao
+            .watchFilteredAssets(
+              const AssetQueryFilter(
+                novelId: 'work_a',
+                mediaTag: AssetMediaTag.skill,
+              ),
+              limit: 20,
+            )
+            .first;
+        expect(skillOnly.map((asset) => asset.id), ['img_skill']);
+
+        final propCounts = await db.assetDao
+            .watchImageTagCounts('work_a')
+            .first;
+        expect(propCounts[AssetMediaTag.prop], 1);
+        expect(propCounts[AssetMediaTag.skill], 1);
+        expect(propCounts[AssetMediaTag.scene], isNull);
       } finally {
         await db.close();
       }

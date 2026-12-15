@@ -337,6 +337,7 @@
   "screenplay.production.previewReferenceTypeImage": "Image",
   "screenplay.production.previewReferenceTypeAudio": "Audio",
   "screenplay.production.previewReferenceTypeVideo": "Video",
+  "screenplay.production.previewReferencePreview": "Preview asset",
   "screenplay.production.previewDialogue": "Dialogue {count}",
   "screenplay.production.previewDialogueScene": "From screenplay",
   "screenplay.production.previewDialoguePrompt": "Parsed from prompt",

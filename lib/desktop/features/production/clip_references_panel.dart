@@ -1,6 +1,8 @@
-// 职责: 片段预览里位于媒体右侧的「引用素材」窄栏，按素材标题与角色列出本镜引用的图片 / 语音 / 视频。
+// 职责: 片段预览里位于媒体右侧的「引用素材」窄栏，逐条列出本镜引用的图片 / 语音 / 视频，
+// 左侧显示素材基本信息，右侧缩略图点击后打开素材预览。
 // 关联文件:
 //   lib/desktop/features/production/clip_preview.dart
+//   lib/desktop/features/asset/asset_library_card.dart
 //   lib/desktop/features/asset/media_preview.dart
 //   lib/shared/services/production/clip_references.dart
 //   lib/shared/localization/locale_keys.dart
@@ -15,6 +17,7 @@ import 'dart:async';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../shared/database/app_database.dart' show AssetRow;
 import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
@@ -22,13 +25,16 @@ import '../../../shared/logger/app_logger.dart';
 import '../../../shared/models/video/request.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/services/production/clip_references.dart';
+import '../../../shared/services/production/library_service.dart';
 import '../../../shared/theme/theme.dart';
+import '../asset/asset_library_card.dart';
+import '../asset/media_preview.dart';
 import 'support.dart' show productionRole;
 
 final _log = AppLogger.forModule('Production');
 
-/// 预览窗口里的引用素材面板：表头「素材标题 / 角色」，逐条列出当前分镜
-/// 引用的图片、语音与视频；引用为空时给出占位说明。
+/// 预览窗口里的引用素材面板：逐条列出当前分镜引用的图片、语音与视频；
+/// 每项左侧是素材标题、类型与用途，右侧缩略图点击预览；引用为空时给出占位说明。
 class ProductionClipReferencesPanel extends HookWidget {
   const ProductionClipReferencesPanel({
     super.key,
@@ -123,30 +129,6 @@ class ProductionClipReferencesPanel extends HookWidget {
             ],
           ),
           const SizedBox(height: RevericSpacing.sm),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: RevericSpacing.xxs),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    context.t(LocaleKeys.productionPreviewReferenceTitle),
-                    style: typo.uiTiny.copyWith(color: colors.textMuted),
-                  ),
-                ),
-                const SizedBox(width: RevericSpacing.xs),
-                SizedBox(
-                  width: _roleColumnWidth,
-                  child: Text(
-                    context.t(LocaleKeys.productionPreviewReferenceRole),
-                    style: typo.uiTiny.copyWith(color: colors.textMuted),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: RevericSpacing.xxs),
-          Divider(height: 1, thickness: 1, color: colors.borderSubtle),
-          const SizedBox(height: RevericSpacing.xxs),
           Expanded(
             child: items == null
                 ? const Center(
@@ -167,9 +149,9 @@ class ProductionClipReferencesPanel extends HookWidget {
                 : ListView.separated(
                     padding: EdgeInsets.zero,
                     itemCount: items.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: RevericSpacing.sm),
+                    separatorBuilder: (_, _) => const _ReferenceDivider(),
                     itemBuilder: (context, index) => _ReferenceRow(
+                      library: service.library,
                       reference: items[index],
                       mode: _videoMode(current),
                     ),
@@ -181,8 +163,8 @@ class ProductionClipReferencesPanel extends HookWidget {
   }
 }
 
-/// 角色列的固定宽度：能放下「中间帧1」「参考音频」这类最长标签。
-const double _roleColumnWidth = 60;
+/// 右侧预览缩略图的边长。
+const double _previewSize = 48;
 
 VideoMode? _videoMode(ProductionClipRow clip) {
   if (clip.kind != 'video') {
@@ -197,9 +179,25 @@ VideoMode? _videoMode(ProductionClipRow clip) {
 }
 
 class _ReferenceRow extends StatelessWidget {
-  const _ReferenceRow({required this.reference, required this.mode});
+  const _ReferenceRow({
+    required this.library,
+    required this.reference,
+    required this.mode,
+  });
+
+  final MediaLibraryService library;
   final ProductionClipReference reference;
   final VideoMode? mode;
+
+  Future<void> _openPreview(BuildContext context, AssetRow asset) async {
+    if (asset.path == null) {
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (_) => MediaPreviewDialog(asset: asset, pathResolver: library),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -222,10 +220,38 @@ class _ReferenceRow extends StatelessWidget {
       mode: mode,
       middleFrameIndex: reference.middleFrameIndex,
     );
+    final asset = reference.asset;
+    final previewable = asset != null && asset.path != null;
+    final preview = ClipRRect(
+      borderRadius: BorderRadius.circular(RevericRadius.medium),
+      child: Container(
+        width: _previewSize,
+        height: _previewSize,
+        decoration: BoxDecoration(
+          color: colors.surfaceDim,
+          borderRadius: BorderRadius.circular(RevericRadius.medium),
+          border: Border.all(color: colors.borderSubtle),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: previewable
+            ? AssetLibraryThumbnail(
+                library: library,
+                asset: asset,
+                fit: BoxFit.cover,
+              )
+            : Center(
+                child: RevericIcon(
+                  asset == null ? RevericIcons.broken_image_outlined : icon,
+                  size: 16,
+                  color: colors.textSubtle,
+                ),
+              ),
+      ),
+    );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: RevericSpacing.xxs),
+      padding: const EdgeInsets.symmetric(vertical: RevericSpacing.xs),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
             child: Column(
@@ -246,31 +272,95 @@ class _ReferenceRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Row(
+                Wrap(
+                  spacing: RevericSpacing.xs,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    RevericIcon(icon, size: 11, color: colors.textMuted),
-                    const SizedBox(width: 2),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        RevericIcon(icon, size: 11, color: colors.textMuted),
+                        const SizedBox(width: 2),
+                        Text(
+                          context.t(typeLabel),
+                          style: typo.uiTiny.copyWith(color: colors.textMuted),
+                        ),
+                      ],
+                    ),
                     Text(
-                      context.t(typeLabel),
-                      style: typo.uiTiny.copyWith(color: colors.textMuted),
+                      role,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: typo.uiTiny.copyWith(color: colors.textSecondary),
                     ),
                   ],
                 ),
               ],
             ),
           ),
-          const SizedBox(width: RevericSpacing.xs),
-          SizedBox(
-            width: _roleColumnWidth,
-            child: Text(
-              role,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: typo.uiTiny.copyWith(color: colors.textSecondary),
-            ),
-          ),
+          const SizedBox(width: RevericSpacing.sm),
+          if (previewable)
+            Tooltip(
+              message: context.t(LocaleKeys.productionPreviewReferencePreview),
+              child: InkWell(
+                onTap: () => unawaited(_openPreview(context, asset)),
+                borderRadius: BorderRadius.circular(RevericRadius.medium),
+                child: preview,
+              ),
+            )
+          else
+            preview,
         ],
       ),
     );
   }
+}
+
+/// 素材信息块之间的淡虚线分隔。
+class _ReferenceDivider extends StatelessWidget {
+  const _ReferenceDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: RevericSpacing.xs),
+      child: SizedBox(
+        height: 1,
+        width: double.infinity,
+        child: CustomPaint(
+          painter: _DashedLinePainter(
+            color: colors.borderSubtle.withValues(alpha: 0.7),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedLinePainter extends CustomPainter {
+  const _DashedLinePainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const dash = 4.0;
+    const gap = 4.0;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = size.height;
+    final y = size.height / 2;
+    var x = 0.0;
+    while (x < size.width) {
+      final end = (x + dash).clamp(0.0, size.width).toDouble();
+      canvas.drawLine(Offset(x, y), Offset(end, y), paint);
+      x += dash + gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedLinePainter oldDelegate) =>
+      oldDelegate.color != color;
 }

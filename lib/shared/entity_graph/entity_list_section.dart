@@ -48,6 +48,7 @@ class EntityListSection extends ConsumerStatefulWidget {
     required this.onEntitySelected,
     this.databasePath,
     this.edges,
+    this.secondaryFilterChips,
   });
 
   final List<CharacterProfile> characters;
@@ -64,6 +65,10 @@ class EntityListSection extends ConsumerStatefulWidget {
   /// 全量边数据，驱动底部关系概览环形图。
   /// 若同时传入 [databasePath] 和 [edges]，优先使用 [edges]。
   final List<EntityEdgeData>? edges;
+
+  /// 非空时替换第二行的「技能 / 物品 / 生物」实体类型 chip。
+  /// 媒体资产页借这组 chip 放置图片标签快捷筛选，关系图谱页保持实体筛选。
+  final List<Widget>? secondaryFilterChips;
 
   @override
   ConsumerState<EntityListSection> createState() => _EntityListSectionState();
@@ -150,24 +155,28 @@ class _EntityListSectionState extends ConsumerState<EntityListSection> {
                 selected: _entityTypeFilter == entityTypeFaction,
                 onTap: () => _setFilter(entityTypeFaction),
               ),
-              RevericFilterChip(
-                label: context.t(LocaleKeys.entityTypeSkill),
-                count: counts[entityTypeSkill] ?? 0,
-                selected: _entityTypeFilter == entityTypeSkill,
-                onTap: () => _setFilter(entityTypeSkill),
-              ),
-              RevericFilterChip(
-                label: context.t(LocaleKeys.entityTypeItem),
-                count: counts[entityTypeItem] ?? 0,
-                selected: _entityTypeFilter == entityTypeItem,
-                onTap: () => _setFilter(entityTypeItem),
-              ),
-              RevericFilterChip(
-                label: context.t(LocaleKeys.entityTypeCreature),
-                count: counts[entityTypeCreature] ?? 0,
-                selected: _entityTypeFilter == entityTypeCreature,
-                onTap: () => _setFilter(entityTypeCreature),
-              ),
+              if (widget.secondaryFilterChips != null)
+                ...widget.secondaryFilterChips!
+              else ...[
+                RevericFilterChip(
+                  label: context.t(LocaleKeys.entityTypeSkill),
+                  count: counts[entityTypeSkill] ?? 0,
+                  selected: _entityTypeFilter == entityTypeSkill,
+                  onTap: () => _setFilter(entityTypeSkill),
+                ),
+                RevericFilterChip(
+                  label: context.t(LocaleKeys.entityTypeItem),
+                  count: counts[entityTypeItem] ?? 0,
+                  selected: _entityTypeFilter == entityTypeItem,
+                  onTap: () => _setFilter(entityTypeItem),
+                ),
+                RevericFilterChip(
+                  label: context.t(LocaleKeys.entityTypeCreature),
+                  count: counts[entityTypeCreature] ?? 0,
+                  selected: _entityTypeFilter == entityTypeCreature,
+                  onTap: () => _setFilter(entityTypeCreature),
+                ),
+              ],
             ],
           ),
         ),

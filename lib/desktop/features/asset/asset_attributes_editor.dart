@@ -30,7 +30,6 @@ import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/providers/screenplay_providers.dart';
 import '../../../shared/services/production/library_service.dart';
 import '../../../shared/theme/theme.dart';
-import '../../../shared/widgets/screenplay/labels.dart';
 
 final _log = AppLogger.forModule('AssetAttributes');
 
@@ -60,6 +59,7 @@ class AssetAttributesEditor extends HookConsumerWidget {
     final noteFocus = useFocusNode();
     final saveTimer = useRef<Timer?>(null);
     final lastAssetId = useRef(asset.id);
+    final episodesExpanded = useState(false);
 
     // 编辑器按资产 key 重建；这里兜底处理同一实例更换资产时回填属性。
     useEffect(() {
@@ -70,6 +70,7 @@ class AssetAttributesEditor extends HookConsumerWidget {
       final next = AssetAttributes.fromMetadata(asset.metadataJson);
       attrs.value = next;
       noteController.text = next.note;
+      episodesExpanded.value = false;
       return null;
     }, [asset.id]);
 
@@ -208,17 +209,24 @@ class AssetAttributesEditor extends HookConsumerWidget {
             style: typo.uiTiny.copyWith(color: colors.textMuted),
           )
         else
-          Wrap(
-            spacing: RevericSpacing.xs,
-            runSpacing: RevericSpacing.xs,
-            children: [
-              for (final episode in episodes)
-                RevericFilterChip(
-                  label: _episodeLabel(context, episode),
-                  selected: attrs.value.episodeIds.contains(episode.id),
-                  onTap: () => toggleEpisode(episode.id),
+          _EpisodeChipWrap(
+            entries: [
+              for (final episode in [
+                ...episodes,
+              ]..sort((a, b) => a.episodeNumber.compareTo(b.episodeNumber)))
+                (
+                  id: episode.id,
+                  label: context.t(
+                    LocaleKeys.assetAttributeEpisodeShort,
+                    namedArgs: {'number': '${episode.episodeNumber}'},
+                  ),
                 ),
             ],
+            selectedIds: attrs.value.episodeIds,
+            expanded: episodesExpanded.value,
+            onToggle: toggleEpisode,
+            onExpand: () => episodesExpanded.value = true,
+            onCollapse: () => episodesExpanded.value = false,
           ),
         const SizedBox(height: RevericSpacing.lg),
         sectionLabel(
@@ -240,11 +248,221 @@ class AssetAttributesEditor extends HookConsumerWidget {
       ],
     );
   }
+}
 
-  /// 剧集标签：集号 + 自定义标题（没有标题时只显示集号）。
-  String _episodeLabel(BuildContext context, ScreenplayEpisodeRow episode) {
-    final number = screenplayEpisodeNumberLabel(context, episode);
-    final title = episode.title.trim();
-    return title.isEmpty ? number : '$number · $title';
+/// 剧集快捷选择：只显示「1集」「2集」这类集号；超过三行时折叠成省略号，
+/// 点击省略号展开全部，展开后末尾提供「收起」。
+class _EpisodeChipWrap extends StatelessWidget {
+  const _EpisodeChipWrap({
+    required this.entries,
+    required this.selectedIds,
+    required this.expanded,
+    required this.onToggle,
+    required this.onExpand,
+    required this.onCollapse,
+  });
+
+  final List<({String id, String label})> entries;
+  final List<String> selectedIds;
+  final bool expanded;
+  final ValueChanged<String> onToggle;
+  final VoidCallback onExpand;
+  final VoidCallback onCollapse;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        if (entries.isEmpty || maxWidth <= 0) {
+          return const SizedBox.shrink();
+        }
+        final style = RevericTheme.typographyOf(context).uiTiny;
+        final textDirection = Directionality.of(context);
+        final textScaler = MediaQuery.textScalerOf(context);
+
+        double chipWidth(String label) {
+          final painter = TextPainter(
+            text: TextSpan(text: label, style: style),
+            textDirection: textDirection,
+            textScaler: textScaler,
+            maxLines: 1,
+          )..layout();
+          final width = painter.width;
+          painter.dispose();
+          return width + _episodeChipPadH * 2 + _episodeChipBorderWidth * 2;
+        }
+
+        final widths = [for (final entry in entries) chipWidth(entry.label)];
+
+        Widget chipFor(int index) {
+          final entry = entries[index];
+          return _EpisodeChip(
+            label: entry.label,
+            selected: selectedIds.contains(entry.id),
+            onTap: () => onToggle(entry.id),
+          );
+        }
+
+        Widget chipRow(List<int> indices, {Widget? trailing}) => Wrap(
+          spacing: _episodeChipGap,
+          runSpacing: _episodeChipGap,
+          children: [for (final index in indices) chipFor(index), ?trailing],
+        );
+
+        final allLines = _wrapEpisodeWidths(widths, maxWidth);
+        final overflows = allLines.length > _episodeCollapsedLines;
+
+        if (expanded) {
+          return Wrap(
+            spacing: _episodeChipGap,
+            runSpacing: _episodeChipGap,
+            children: [
+              for (var i = 0; i < entries.length; i++) chipFor(i),
+              if (overflows)
+                _EpisodeChip(
+                  label: context.t(LocaleKeys.assetAttributeEpisodeCollapse),
+                  selected: false,
+                  onTap: onCollapse,
+                ),
+            ],
+          );
+        }
+
+        if (!overflows) {
+          return chipRow([for (var i = 0; i < entries.length; i++) i]);
+        }
+
+        final ellipsisWidth =
+            chipWidth(_episodeEllipsis) + _episodeChipGap; // 末行给省略号预留 chip 与间距
+        final lines = <List<int>>[];
+        var next = 0;
+        for (var line = 0; line < _episodeCollapsedLines; line++) {
+          final isLast = line == _episodeCollapsedLines - 1;
+          final available = isLast ? maxWidth - ellipsisWidth : maxWidth;
+          final indices = <int>[];
+          var used = 0.0;
+          while (next < widths.length) {
+            final w = widths[next];
+            final needed = indices.isEmpty ? w : used + _episodeChipGap + w;
+            if (needed > available) {
+              // 单个 chip 就超过可用宽度时，非末行仍强制放下，末行留给省略号。
+              if (indices.isEmpty && !isLast) {
+                indices.add(next);
+                next++;
+              }
+              break;
+            }
+            indices.add(next);
+            used = needed;
+            next++;
+          }
+          if (indices.isNotEmpty || isLast) {
+            lines.add(indices);
+          }
+          if (next >= widths.length) {
+            break;
+          }
+        }
+
+        final ellipsisChip = Tooltip(
+          message: context.t(LocaleKeys.assetAttributeEpisodeExpand),
+          child: _EpisodeChip(
+            label: _episodeEllipsis,
+            selected: false,
+            onTap: onExpand,
+          ),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < lines.length; i++) ...[
+              if (i > 0) const SizedBox(height: _episodeChipGap),
+              chipRow(
+                lines[i],
+                trailing: i == lines.length - 1 ? ellipsisChip : null,
+              ),
+            ],
+          ],
+        );
+      },
+    );
   }
 }
+
+/// 把 chip 宽度序列按可用宽度折行，返回每行的条目下标。
+List<List<int>> _wrapEpisodeWidths(List<double> widths, double maxWidth) {
+  final lines = <List<int>>[];
+  var current = <int>[];
+  var used = 0.0;
+  for (var i = 0; i < widths.length; i++) {
+    final w = widths[i];
+    final needed = current.isEmpty ? w : used + _episodeChipGap + w;
+    if (current.isNotEmpty && needed > maxWidth) {
+      lines.add(current);
+      current = [i];
+      used = w;
+    } else {
+      current.add(i);
+      used = needed;
+    }
+  }
+  if (current.isNotEmpty) {
+    lines.add(current);
+  }
+  return lines;
+}
+
+class _EpisodeChip extends StatelessWidget {
+  const _EpisodeChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(RevericRadius.pill),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: _episodeChipPadH,
+            vertical: _episodeChipPadV,
+          ),
+          decoration: BoxDecoration(
+            color: selected ? colors.accent : colors.surface,
+            borderRadius: BorderRadius.circular(RevericRadius.pill),
+            border: Border.all(
+              color: selected ? colors.accent : colors.borderSubtle,
+              width: _episodeChipBorderWidth,
+            ),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: typo.uiTiny.copyWith(
+              color: selected ? colors.onAccent : colors.textMuted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+const double _episodeChipPadH = RevericSpacing.sm;
+const double _episodeChipPadV = RevericSpacing.xxs;
+const double _episodeChipGap = RevericSpacing.xs;
+const double _episodeChipBorderWidth = 1;
+const int _episodeCollapsedLines = 3;
+const String _episodeEllipsis = '…';

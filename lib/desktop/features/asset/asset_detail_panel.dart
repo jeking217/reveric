@@ -23,6 +23,7 @@ import '../../../shared/components/reveric_icon_button.dart';
 import '../../../shared/database/app_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
+import '../../../shared/models/production/asset_attributes.dart';
 import '../../../shared/models/production/asset_content.dart';
 import '../../../shared/models/production/builtin_voices.dart';
 import '../../../shared/services/production/library_service.dart';
@@ -91,6 +92,7 @@ class AssetDetailPanel extends ConsumerWidget {
       _ => context.t(LocaleKeys.mediaImages),
     };
     final created = _formatDateTime(asset.createdAt);
+    final mediaTag = AssetAttributes.fromMetadata(asset.metadataJson).tag;
 
     return Container(
       width: RevericSizes.assetLibraryDetailWidth,
@@ -323,6 +325,13 @@ class AssetDetailPanel extends ConsumerWidget {
                     label: context.t(LocaleKeys.assetLibraryFieldType),
                     value: typeLabel,
                   ),
+                  if (asset.type == 'image' && !asset.isProtectedBuiltin)
+                    _MetaRow(
+                      label: context.t(LocaleKeys.assetAttributeTag),
+                      value: mediaTag == null
+                          ? context.t(LocaleKeys.commonNone)
+                          : context.t(mediaTag.labelKey),
+                    ),
                   if (dimensions != null)
                     _MetaRow(
                       label: context.t(LocaleKeys.assetLibraryFieldDimensions),

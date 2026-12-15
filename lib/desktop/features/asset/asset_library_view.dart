@@ -47,6 +47,7 @@ import '../../../shared/models/asset_purpose.dart';
 import '../../../shared/models/content_kind.dart';
 import '../../../shared/models/novel.dart';
 import '../../../shared/models/production/builtin_voices.dart';
+import '../../../shared/providers/asset_tag_filter.dart';
 import '../../../shared/providers/novel_providers.dart';
 import '../../../shared/providers/production_media.dart';
 import '../../../shared/services/production/ffmpeg_runner.dart';
@@ -130,6 +131,11 @@ class AssetLibraryView extends HookConsumerWidget {
     final statusFilter = useState(
       isGlobal ? _StatusFilter.inLibrary : _StatusFilter.all,
     );
+    // 作品工作区里的资产库与左侧栏共用图片标签快捷筛选；抽屉与全局页不参与。
+    final tagFilterEnabled = !isGlobal && !showHeader;
+    final mediaTagFilter = tagFilterEnabled
+        ? ref.watch(assetMediaTagFilterProvider(fixedNovelId!))
+        : null;
     final search = useDebouncedSearch();
     final limit = useState<int>(pageSize);
     final selectedId = useState<String?>(null);
@@ -148,6 +154,7 @@ class AssetLibraryView extends HookConsumerWidget {
         workScope.value,
         typeFilter.value,
         statusFilter.value,
+        mediaTagFilter,
         search.query,
         pageSize,
       ],
@@ -188,6 +195,7 @@ class AssetLibraryView extends HookConsumerWidget {
                 : scope,
             sharedOnly: scope == _globalScopeShared,
             type: typeFilter.value,
+            mediaTag: mediaTagFilter,
             inLibraryOnly: statusFilter.value == _StatusFilter.inLibrary,
             favoriteOnly: statusFilter.value == _StatusFilter.favorites,
             searchQuery: query,
@@ -201,6 +209,7 @@ class AssetLibraryView extends HookConsumerWidget {
           includeShared: workScope.value == _WorkScopeMode.currentAndShared,
           sharedOnly: workScope.value == _WorkScopeMode.shared,
           type: typeFilter.value,
+          mediaTag: mediaTagFilter,
           inLibraryOnly: statusFilter.value == _StatusFilter.inLibrary,
           favoriteOnly: statusFilter.value == _StatusFilter.favorites,
           searchQuery: query,
@@ -214,6 +223,7 @@ class AssetLibraryView extends HookConsumerWidget {
         workScope.value,
         typeFilter.value,
         statusFilter.value,
+        mediaTagFilter,
         search.query,
         Localizations.localeOf(context),
       ],
@@ -254,6 +264,7 @@ class AssetLibraryView extends HookConsumerWidget {
     final filtersActive =
         search.query.isNotEmpty ||
         typeFilter.value != null ||
+        mediaTagFilter != null ||
         statusFilter.value != _StatusFilter.all;
 
     void showMessage(String text) {
@@ -756,6 +767,14 @@ class AssetLibraryView extends HookConsumerWidget {
               onPressed: () {
                 typeFilter.value = null;
                 statusFilter.value = _StatusFilter.all;
+                if (tagFilterEnabled) {
+                  ref
+                          .read(
+                            assetMediaTagFilterProvider(fixedNovelId!).notifier,
+                          )
+                          .state =
+                      null;
+                }
                 search.controller.clear();
               },
             ),

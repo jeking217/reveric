@@ -557,6 +557,8 @@ abstract final class LocaleKeys {
       'screenplay.production.previewReferenceTypeAudio';
   static const productionPreviewReferenceTypeVideo =
       'screenplay.production.previewReferenceTypeVideo';
+  static const productionPreviewReferencePreview =
+      'screenplay.production.previewReferencePreview';
   static const productionPreviewDialogue =
       'screenplay.production.previewDialogue';
   static const productionPreviewDialogueScene =
@@ -2697,6 +2699,10 @@ abstract final class LocaleKeys {
   static const assetAttributeTagScene = 'assets.attribute_tag_scene';
   static const assetAttributeEpisodes = 'assets.attribute_episodes';
   static const assetAttributeEpisodesEmpty = 'assets.attribute_episodes_empty';
+  static const assetAttributeEpisodeShort = 'assets.attribute_episode_short';
+  static const assetAttributeEpisodeExpand = 'assets.attribute_episode_expand';
+  static const assetAttributeEpisodeCollapse =
+      'assets.attribute_episode_collapse';
   static const assetAttributeNote = 'assets.attribute_note';
   static const assetAttributeNoteHint = 'assets.attribute_note_hint';
   // Detail page

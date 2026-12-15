@@ -128,6 +128,9 @@ extension _LeftSidebarSections on _LeftSidebarState {
               : () => unawaited(widget.onImportDocument!(section, null)),
         );
       case NovelWorkspaceSection.entity_graph:
+        // 媒体资产页复用这份中栏时，第二行 chip 换成图片标签快捷筛选。
+        final showingMediaAssets =
+            widget.selection.section == NovelWorkspaceSection.media_assets;
         return EntityListSection(
           characters: widget.characterProfiles,
           factions: widget.factionEntries,
@@ -138,6 +141,9 @@ extension _LeftSidebarSections on _LeftSidebarState {
               ? widget.selection.itemId
               : null,
           databasePath: widget.databasePath,
+          secondaryFilterChips: showingMediaAssets
+              ? _buildAssetTagFilterChips(context)
+              : null,
           onEntitySelected: (entityKey) {
             final nextKey =
                 widget.selection.section == section &&
@@ -183,6 +189,29 @@ extension _LeftSidebarSections on _LeftSidebarState {
       case NovelWorkspaceSection.media_assets:
         return const SizedBox.shrink();
     }
+  }
+
+  /// 媒体资产页左侧的图片标签快捷筛选：点选过滤右侧资产库，再点一次取消。
+  List<Widget> _buildAssetTagFilterChips(BuildContext context) {
+    final novelId = widget.currentNovelId;
+    final selected = ref.watch(assetMediaTagFilterProvider(novelId));
+    final counts =
+        ref.watch(assetMediaTagCountsProvider(novelId)).asData?.value ??
+        const <AssetMediaTag, int>{};
+    return [
+      for (final tag in AssetMediaTag.values)
+        RevericFilterChip(
+          label: context.t(tag.labelKey),
+          count: counts[tag] ?? 0,
+          selected: selected == tag,
+          onTap: () {
+            final controller = ref.read(
+              assetMediaTagFilterProvider(novelId).notifier,
+            );
+            controller.state = controller.state == tag ? null : tag;
+          },
+        ),
+    ];
   }
 
   /// 剧本中栏 — 季 / 集 / 场次树。树本身住在 feature 目录，这里只做挂载，
