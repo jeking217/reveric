@@ -131,6 +131,38 @@ void main() {
     }
   });
 
+  testWidgets('compact filter chip can be flattened by fixed height', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        RevericFilterChip(
+          label: 'All',
+          selected: false,
+          compact: true,
+          onTap: () {},
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(RevericFilterChip)).height, 30);
+    await tester.pumpWidget(
+      _wrap(
+        RevericFilterChip(
+          label: 'All',
+          selected: false,
+          compact: true,
+          height: 24,
+          onTap: () {},
+        ),
+      ),
+    );
+    final chip = tester.getRect(find.byType(RevericFilterChip));
+    expect(chip.height, 24);
+    // 标签压矮后仍要落在胶囊的垂直中心。
+    final label = tester.getRect(find.text('All'));
+    expect(label.center.dy, closeTo(chip.center.dy, 0.5));
+  });
+
   for (final platform in [
     TargetPlatform.macOS,
     TargetPlatform.android,

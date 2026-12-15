@@ -9,6 +9,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
 
+/// [FilterChip] 内部最小内容高 32，[compact] 的密度扣掉 4 后的自然高度。
+/// 外部再压高度时，按差值把文字上移回视觉中心。
+const double _compactChipHeight = 30;
+
 /// 列表筛选 chip，支持无计数标签；选中态沿用 accent 实色。
 ///
 /// [compact] 用于侧栏这类密度较高的面板：压缩上下内边距与点击密度，
@@ -21,6 +25,7 @@ class RevericFilterChip extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.compact = false,
+    this.height,
   });
 
   final String label;
@@ -28,6 +33,10 @@ class RevericFilterChip extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
   final bool compact;
+
+  /// 固定外框高度：桌面高密度面板（如侧栏筛选条）里压扁标签用。
+  /// 移动端需要 48px 触控区，不要在移动布局传这个值。
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
@@ -37,8 +46,15 @@ class RevericFilterChip extends StatelessWidget {
       TargetPlatform.android || TargetPlatform.iOS => true,
       _ => false,
     };
-    return FilterChip(
-      label: Text(count == null ? label : '$label $count'),
+    final labelText = Text(count == null ? label : '$label $count');
+    final chip = FilterChip(
+      label: compact && height != null
+          // 芯片底色按外部高度绘制，但文字仍按内部内容高排版，压矮后要手动居中。
+          ? Transform.translate(
+              offset: Offset(0, (height! - _compactChipHeight) / 2),
+              child: labelText,
+            )
+          : labelText,
       selected: selected,
       onSelected: onTap == null ? null : (_) => onTap!(),
       showCheckmark: false,
@@ -67,5 +83,6 @@ class RevericFilterChip extends StatelessWidget {
           : MaterialTapTargetSize.shrinkWrap,
       visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
     );
+    return height == null ? chip : SizedBox(height: height, child: chip);
   }
 }

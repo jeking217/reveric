@@ -54,6 +54,10 @@ const _pageSize = 20;
 /// 距底部还有两行左右时开始续页，滚动不会在末尾卡一下。
 const _loadMoreThreshold = 160.0;
 
+/// 侧栏筛选 chip 高度：默认紧凑 chip 还有 30px，任务列表头部要再压扁一些，
+/// 给任务行留出更多空间。
+const _filterChipHeight = 24.0;
+
 /// 状态分组：未终结都算「进行中」（含待确认/需处理），失败组只装真正没出结果的。
 enum _TaskFilter { all, active, done, failed }
 
@@ -187,6 +191,18 @@ class ChatProductionTasksPanel extends HookConsumerWidget {
       ),
       preserveState: true,
     );
+    // 「进行中」标签自带未终结任务数，口径与类型筛选一致，不受状态筛选影响。
+    final activeCount = useStream(
+      useMemoized(
+        () => dao.watchNovelCount(
+          novelId,
+          kinds: kinds,
+          excludeStatuses: _excludedStatuses(_TaskFilter.active),
+        ),
+        [dao, novelId, kindFilter.value],
+      ),
+      preserveState: true,
+    );
     // 制作内容库按作品一份；路径为空时下面几条流都是空表。
     final db = path == null
         ? null
@@ -309,10 +325,11 @@ class ChatProductionTasksPanel extends HookConsumerWidget {
       );
     }
 
-    Widget chip(_TaskFilter value, String key) {
+    Widget chip(_TaskFilter value, String key, {String? label}) {
       return RevericFilterChip(
-        label: context.t(key),
+        label: label ?? context.t(key),
         compact: true,
+        height: _filterChipHeight,
         selected: filter.value == value,
         onTap: () => filter.value = value,
       );
@@ -323,11 +340,19 @@ class ChatProductionTasksPanel extends HookConsumerWidget {
       return RevericFilterChip(
         label: context.t(_kindFilterLabelKey(value)),
         compact: true,
+        height: _filterChipHeight,
         selected: selected,
         // 再点一次取消，取消即回到「所有类型」。
         onTap: () => kindFilter.value = selected ? null : value,
       );
     }
+
+    // 有进行中的任务时把数量缀在标签后面（进行中/20），一眼看出还有多少在跑；
+    // 没有就不加，回归单纯的「进行中」。
+    final active = activeCount.data ?? 0;
+    final activeLabel = active > 0
+        ? '${context.t(LocaleKeys.productionTasksActive)}/$active'
+        : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -373,7 +398,11 @@ class ChatProductionTasksPanel extends HookConsumerWidget {
                   runSpacing: RevericSpacing.xs,
                   children: [
                     chip(_TaskFilter.all, LocaleKeys.productionTasksAll),
-                    chip(_TaskFilter.active, LocaleKeys.productionTasksActive),
+                    chip(
+                      _TaskFilter.active,
+                      LocaleKeys.productionTasksActive,
+                      label: activeLabel,
+                    ),
                     chip(_TaskFilter.done, LocaleKeys.productionTasksDone),
                     chip(_TaskFilter.failed, LocaleKeys.productionTasksFailed),
                   ],
