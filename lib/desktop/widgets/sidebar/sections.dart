@@ -8,9 +8,6 @@
 //   assets/translations/zh-CN/workspace.json
 part of 'sidebar.dart';
 
-/// 资产库 / 图鉴中栏标签 chip 高度：窄栏下一行排四个类型标签。
-const double _assetTagChipHeight = 24;
-
 class _DocumentTreeRow {
   const _DocumentTreeRow({
     required this.document,
@@ -263,15 +260,13 @@ extension _LeftSidebarSections on _LeftSidebarState {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: RevericSpacing.x2l),
           child: Wrap(
-            spacing: RevericSpacing.xxs,
-            runSpacing: RevericSpacing.xxs,
+            spacing: RevericSpacing.xs,
+            runSpacing: RevericSpacing.xs,
             children: [
               RevericFilterChip(
                 label: context.t(LocaleKeys.commonFilterAll),
                 count: total,
                 selected: selected == null,
-                compact: true,
-                height: _assetTagChipHeight,
                 onTap: () => toggle(null),
               ),
               for (final tag in AssetMediaTag.values)
@@ -279,8 +274,6 @@ extension _LeftSidebarSections on _LeftSidebarState {
                   label: context.t(tag.labelKey),
                   count: counts[tag] ?? 0,
                   selected: selected == tag,
-                  compact: true,
-                  height: _assetTagChipHeight,
                   onTap: () => toggle(tag),
                 ),
             ],
