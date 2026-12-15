@@ -13,6 +13,9 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'production_view.g.dart';
 
 /// 制片页的三个视图：分镜和画布各占左栏一个入口，列表是画布节点的另一种排布。
+///
+/// 分镜页内也有「提示词 / 列表」切换，但那只切分镜页自己的排布，
+/// 不写这里：左栏仍停在「分镜」，右侧对话栏也保持在右栏。
 enum ProductionViewMode { segments, canvas, grid }
 
 /// 制片页当前视图，由左栏入口和制片页共同驱动。

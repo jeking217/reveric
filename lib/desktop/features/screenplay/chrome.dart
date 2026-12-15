@@ -123,6 +123,7 @@ class ScreenplayRegionToolbar extends ConsumerWidget {
                     constraints.maxWidth <
                         RevericSizes.screenplayToolbarCompactWidth *
                             MediaQuery.textScalerOf(context).scale(1);
+                final hasTrailing = trailing.isNotEmpty;
                 return Row(
                   children: [
                     if (compact)
@@ -134,43 +135,49 @@ class ScreenplayRegionToolbar extends ConsumerWidget {
                       )
                     else
                       group(leading!),
-                    const SizedBox(width: RevericSpacing.md),
-                    if (compact) ...[
-                      group(
-                        RevericPopover(
-                          alignEnd: true,
-                          trigger: (context, open, toggle) => RevericIconButton(
-                            icon: RevericIcons.more_horiz,
-                            tooltip: context.t(LocaleKeys.commonMoreActions),
-                            onPressed: toggle,
-                          ),
-                          panel: (context, close) => Material(
-                            type: MaterialType.transparency,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                maxWidth:
-                                    RevericSizes.screenplayToolbarPanelWidth,
-                              ),
-                              child: RevericElevatedCard(
-                                fallback: colors.surface,
-                                padding: const EdgeInsets.all(
-                                  RevericSpacing.sm,
+                    // 只有左侧切换、没有右侧动作时不画空的胶囊和展开按钮。
+                    if (hasTrailing) ...[
+                      const SizedBox(width: RevericSpacing.md),
+                      if (compact) ...[
+                        group(
+                          RevericPopover(
+                            alignEnd: true,
+                            trigger: (context, open, toggle) =>
+                                RevericIconButton(
+                                  icon: RevericIcons.more_horiz,
+                                  tooltip: context.t(
+                                    LocaleKeys.commonMoreActions,
+                                  ),
+                                  onPressed: toggle,
                                 ),
-                                child: actions,
+                            panel: (context, close) => Material(
+                              type: MaterialType.transparency,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth:
+                                      RevericSizes.screenplayToolbarPanelWidth,
+                                ),
+                                child: RevericElevatedCard(
+                                  fallback: colors.surface,
+                                  padding: const EdgeInsets.all(
+                                    RevericSpacing.sm,
+                                  ),
+                                  child: actions,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ] else
-                      Expanded(
-                        child: floating
-                            ? Align(
-                                alignment: Alignment.centerRight,
-                                child: group(actions),
-                              )
-                            : actions,
-                      ),
+                      ] else
+                        Expanded(
+                          child: floating
+                              ? Align(
+                                  alignment: Alignment.centerRight,
+                                  child: group(actions),
+                                )
+                              : actions,
+                        ),
+                    ],
                   ],
                 );
               },

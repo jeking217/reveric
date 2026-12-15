@@ -95,6 +95,9 @@ import '../../../shared/widgets/screenplay/director_shell.dart';
 
 final _log = AppLogger.forModule('ProductionCanvasImport');
 
+/// 分镜页的两种排布：默认按场次看提示词，列表复用画布页的卡片平铺。
+enum _StoryboardView { prompt, list }
+
 /// 向聊天发一段制片相关的话；带 [files] 时这些文件作为附件放在正文之前。
 /// [send] 为 true 时打开聊天后直接发送，否则只预填、由用户补完再发。
 /// 带 [model] 时用该模型和 [effort] 档位新开对话并直接发送。
@@ -303,6 +306,8 @@ class ProductionCanvasRegion extends HookConsumerWidget {
     final view = useState(
       canvasWork ? ProductionViewMode.canvas : ref.read(viewProvider),
     );
+    // 分镜页内切换提示词 / 列表，不影响左栏入口与右侧聊天栏。
+    final storyboardView = useState(_StoryboardView.prompt);
     final chatProvider = productionChatProvider(novel.id);
     final chatState = ref.read(chatProvider.notifier);
     final chatOpen = ref.watch(chatProvider.select((s) => s.open));
@@ -1137,9 +1142,8 @@ class ProductionCanvasRegion extends HookConsumerWidget {
     }
 
     final toolbar = ScreenplayRegionToolbar(
-      // 统计在底栏；剧集名在第二栏。分镜和画布是左栏的两个入口，
-      // 分镜视图不挂顶栏，顶栏左侧只切画布 / 列表两种排布。
-      // 两种排布共用画布的胶囊顶栏，切换时顶栏外观不跳。
+      // 统计在底栏；剧集名在第二栏。画布和列表是画布节点的一体两面，
+      // 共用画布的胶囊顶栏，切换时顶栏外观不跳。
       floating: true,
       leading: _ViewSwitch(
         selected: view.value,
@@ -1178,18 +1182,86 @@ class ProductionCanvasRegion extends HookConsumerWidget {
       ],
     );
 
-    // 工具条只在画布和列表里挂出；画布视图里它浮在满铺的画布上，
-    // 列表是滚动列表，内容从工具条下方开始，免得首行被胶囊盖住。
+    // 分镜页只留提示词 / 列表切换，列表与画布页共用同一套卡片视图。
+    final storyboardToolbar = ScreenplayRegionToolbar(
+      floating: true,
+      leading: _ViewSwitch<_StoryboardView>(
+        selected: storyboardView.value,
+        segments: [
+          RevericSegment(
+            value: _StoryboardView.prompt,
+            label: context.t(LocaleKeys.storyboardPrompt),
+            icon: RevericIcons.edit_note_outlined,
+          ),
+          RevericSegment(
+            value: _StoryboardView.list,
+            label: context.t(LocaleKeys.productionList),
+            icon: RevericIcons.category_outlined,
+          ),
+        ],
+        onChanged: (next) => run(() async {
+          // 离开提示词前先把行内没写完的输入落盘，保存失败就留在原视图。
+          if (storyboardView.value == next || !await session.close()) {
+            return;
+          }
+          storyboardView.value = next;
+        }),
+      ),
+    );
+
+    // 画布页与分镜页的列表排布完全一致：同一种筛选、分组与预览交互。
+    Widget nodeGrid(CanvasEntry entry) => ProductionNodeGrid(
+      service: service,
+      canvasId: entry.id,
+      segments: clips,
+      onOpen: select,
+      taskActions: taskActions,
+      sceneTags: [
+        for (final scene in scenes)
+          (
+            id: scene.id,
+            label: [
+              screenplaySceneLabel(context, scene),
+              screenplaySceneTitle(
+                context,
+                scene,
+                locationNames: locationNames,
+              ),
+            ].where((part) => part.isNotEmpty).join(' '),
+          ),
+      ],
+      selectedSceneId: workspace?.sceneId,
+      // 列表里点场次分组：只改左栏高亮，不切视图、不平移画布。
+      onSelectScene: (sceneId) {
+        final provider = screenplayWorkspaceStateControllerProvider(
+          novel.id,
+          path,
+        );
+        ref
+            .read(provider.notifier)
+            .update(ref.read(provider).copyWith(sceneId: sceneId));
+      },
+    );
+
+    final showNodeGrid =
+        view.value == ProductionViewMode.grid ||
+        (view.value == ProductionViewMode.segments &&
+            storyboardView.value == _StoryboardView.list);
+
+    // 画布视图里工具条浮在满铺的画布上；列表和分镜是滚动内容，
+    // 从工具条下方开始，免得首行被胶囊盖住。
     return Stack(
       children: [
         Positioned.fill(
-          top: view.value == ProductionViewMode.grid
-              ? ScreenplayRegionToolbar.floatingExtent
-              : 0,
+          top: view.value == ProductionViewMode.canvas
+              ? 0
+              : ScreenplayRegionToolbar.floatingExtent,
           child: Stack(
             children: [
               Positioned.fill(
-                child: view.value == ProductionViewMode.segments
+                child:
+                    view.value == ProductionViewMode.segments &&
+                        storyboardView.value == _StoryboardView.prompt
                     ? StoryboardRegion(
                         novel: novel,
                         editSession: session,
@@ -1208,42 +1280,8 @@ class ProductionCanvasRegion extends HookConsumerWidget {
                       )
                     : !canvas.hasData
                     ? const Center(child: CircularProgressIndicator())
-                    : view.value == ProductionViewMode.grid
-                    ? ProductionNodeGrid(
-                        service: service,
-                        canvasId: canvas.data!.id,
-                        segments: clips,
-                        onOpen: select,
-                        taskActions: taskActions,
-                        sceneTags: [
-                          for (final scene in scenes)
-                            (
-                              id: scene.id,
-                              label: [
-                                screenplaySceneLabel(context, scene),
-                                screenplaySceneTitle(
-                                  context,
-                                  scene,
-                                  locationNames: locationNames,
-                                ),
-                              ].where((part) => part.isNotEmpty).join(' '),
-                            ),
-                        ],
-                        selectedSceneId: workspace?.sceneId,
-                        // 列表里点场次分组：只改左栏高亮，不切视图、不平移画布。
-                        onSelectScene: (sceneId) {
-                          final provider =
-                              screenplayWorkspaceStateControllerProvider(
-                                novel.id,
-                                path,
-                              );
-                          ref
-                              .read(provider.notifier)
-                              .update(
-                                ref.read(provider).copyWith(sceneId: sceneId),
-                              );
-                        },
-                      )
+                    : showNodeGrid
+                    ? nodeGrid(canvas.data!)
                     : ProductionHistoryActions(
                         history: history,
                         beforeRestore: session.close,
@@ -1609,6 +1647,8 @@ class ProductionCanvasRegion extends HookConsumerWidget {
             ],
           ),
         ),
+        if (!canvasWork && view.value == ProductionViewMode.segments)
+          Positioned(top: 0, left: 0, right: 0, child: storyboardToolbar),
         if (!canvasWork && view.value != ProductionViewMode.segments)
           Positioned(top: 0, left: 0, right: 0, child: toolbar),
         if (assetDrawerOpen.value && view.value == ProductionViewMode.canvas)
@@ -1652,22 +1692,22 @@ class ProductionCanvasRegion extends HookConsumerWidget {
 
 /// 顶栏的视图切换。工具条的毛玻璃胶囊已经是轨道，这里用画布浮动按钮，
 /// 和右侧的风格、规格同高同形，不再叠一层分段控件的轨道和滑块。
-class _ViewSwitch extends StatelessWidget {
+class _ViewSwitch<T> extends StatelessWidget {
   const _ViewSwitch({
     required this.segments,
     required this.selected,
     required this.onChanged,
   });
 
-  final List<RevericSegment<ProductionViewMode>> segments;
-  final ProductionViewMode selected;
-  final ValueChanged<ProductionViewMode> onChanged;
+  final List<RevericSegment<T>> segments;
+  final T selected;
+  final ValueChanged<T> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
-    Widget item(RevericSegment<ProductionViewMode> segment) {
+    Widget item(RevericSegment<T> segment) {
       final active = segment.value == selected;
       final color = active ? colors.textPrimary : colors.textSecondary;
       return Semantics(
