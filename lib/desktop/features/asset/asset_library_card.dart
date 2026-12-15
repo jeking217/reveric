@@ -28,6 +28,7 @@ import '../../../shared/database/app_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/logger/app_logger.dart';
+import '../../../shared/models/production/asset_attributes.dart';
 import '../../../shared/models/production/asset_content.dart';
 import '../../../shared/models/production/builtin_voices.dart';
 import '../../../shared/models/production/media.dart';
@@ -352,6 +353,10 @@ class AssetLibraryCard extends HookWidget {
     final hovered = useValueNotifier(false);
     final lastTapAt = useRef<DateTime?>(null);
     final durationLabel = formatAssetDuration(assetDurationMs(asset));
+    // 图片的标签叠在缩略图左上角，方便在网格里一眼区分技能 / 道具 / 场景等。
+    final mediaTag = asset.type == 'image'
+        ? AssetAttributes.fromMetadata(asset.metadataJson).tag
+        : null;
 
     void handleTap() {
       final now = DateTime.now();
@@ -402,9 +407,19 @@ class AssetLibraryCard extends HookWidget {
                       Positioned(
                         left: RevericSpacing.xs,
                         top: RevericSpacing.xs,
-                        child: _TypePill(
-                          type: asset.type,
-                          duration: durationLabel,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _TypePill(
+                              type: asset.type,
+                              duration: durationLabel,
+                            ),
+                            if (mediaTag != null) ...[
+                              const SizedBox(height: RevericSpacing.xxs),
+                              _TagPill(label: context.t(mediaTag.labelKey)),
+                            ],
+                          ],
                         ),
                       ),
                       Positioned(
@@ -573,6 +588,36 @@ class _TypePill extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// 缩略图左上角的图片标签胶囊（技能 / 形象 / 生物 / 道具 / 场景）。
+class _TagPill extends StatelessWidget {
+  const _TagPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: RevericSpacing.xs,
+        vertical: RevericSpacing.xxs,
+      ),
+      decoration: BoxDecoration(
+        color: colors.surface.withValues(alpha: 0.86),
+        borderRadius: BorderRadius.circular(RevericRadius.small),
+        border: Border.all(color: colors.borderSubtle),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: typo.uiTiny.copyWith(color: colors.textPrimary),
       ),
     );
   }

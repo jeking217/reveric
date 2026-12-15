@@ -34,6 +34,9 @@ import 'models.dart';
 import 'overview.dart';
 import 'providers.dart';
 
+/// 紧凑筛选 chip 高度：侧栏窄，四个类型标签要能排进一行。
+const double _filterChipHeight = 24;
+
 /// 实体关系图侧边栏列表 section — 搜索、类型筛选、按类型分组的实体列表，
 /// 点击实体行同步 graph 焦点。底部展示关系概览环形图。
 class EntityListSection extends ConsumerStatefulWidget {
@@ -141,18 +144,24 @@ class _EntityListSectionState extends ConsumerState<EntityListSection> {
                 label: context.t(LocaleKeys.entityGraphFilterAll),
                 count: totalCount,
                 selected: _entityTypeFilter == null,
+                compact: true,
+                height: _filterChipHeight,
                 onTap: () => _setFilter(null),
               ),
               RevericFilterChip(
                 label: context.t(LocaleKeys.entityTypeCharacter),
                 count: counts[entityTypeCharacter] ?? 0,
                 selected: _entityTypeFilter == entityTypeCharacter,
+                compact: true,
+                height: _filterChipHeight,
                 onTap: () => _setFilter(entityTypeCharacter),
               ),
               RevericFilterChip(
                 label: context.t(LocaleKeys.entityTypeFaction),
                 count: counts[entityTypeFaction] ?? 0,
                 selected: _entityTypeFilter == entityTypeFaction,
+                compact: true,
+                height: _filterChipHeight,
                 onTap: () => _setFilter(entityTypeFaction),
               ),
               if (widget.secondaryFilterChips != null)
@@ -162,18 +171,24 @@ class _EntityListSectionState extends ConsumerState<EntityListSection> {
                   label: context.t(LocaleKeys.entityTypeSkill),
                   count: counts[entityTypeSkill] ?? 0,
                   selected: _entityTypeFilter == entityTypeSkill,
+                  compact: true,
+                  height: _filterChipHeight,
                   onTap: () => _setFilter(entityTypeSkill),
                 ),
                 RevericFilterChip(
                   label: context.t(LocaleKeys.entityTypeItem),
                   count: counts[entityTypeItem] ?? 0,
                   selected: _entityTypeFilter == entityTypeItem,
+                  compact: true,
+                  height: _filterChipHeight,
                   onTap: () => _setFilter(entityTypeItem),
                 ),
                 RevericFilterChip(
                   label: context.t(LocaleKeys.entityTypeCreature),
                   count: counts[entityTypeCreature] ?? 0,
                   selected: _entityTypeFilter == entityTypeCreature,
+                  compact: true,
+                  height: _filterChipHeight,
                   onTap: () => _setFilter(entityTypeCreature),
                 ),
               ],

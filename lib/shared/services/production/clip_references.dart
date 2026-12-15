@@ -11,6 +11,7 @@ import 'dart:io';
 
 import '../../database/app_database.dart' show AssetRow;
 import '../../database/novel_content_database.dart';
+import '../../models/production/asset_attributes.dart';
 import '../../models/video/request.dart';
 import '../storyboard/service.dart';
 import 'canvas_service.dart';
@@ -25,6 +26,7 @@ class ProductionClipReference {
     required this.role,
     this.middleFrameIndex,
     this.asset,
+    this.tag,
     this.missing = false,
   });
 
@@ -33,6 +35,9 @@ class ProductionClipReference {
 
   /// 解析到的资产记录，供面板显示缩略图并打开预览；缺失时为 null。
   final AssetRow? asset;
+
+  /// 图片素材的标签（技能 / 形象 / 生物 / 道具 / 场景）；未标记时为 null。
+  final AssetMediaTag? tag;
 
   /// 素材标题（资产名；取不到时退回来源片段名或资产 id）。
   final String title;
@@ -76,6 +81,7 @@ extension ProductionClipReferences on ProductionCanvasService {
           role: input.role,
           middleFrameIndex: input.middleFrameIndex(inputs),
           asset: asset,
+          tag: AssetAttributes.fromMetadata(asset?.metadataJson).tag,
           missing: asset == null,
         ),
       );

@@ -22,6 +22,7 @@ import '../../../shared/database/novel_content_database.dart';
 import '../../../shared/localization/app_localization.dart';
 import '../../../shared/localization/locale_keys.dart';
 import '../../../shared/logger/app_logger.dart';
+import '../../../shared/models/production/asset_attributes.dart';
 import '../../../shared/models/video/request.dart';
 import '../../../shared/services/production/canvas_service.dart';
 import '../../../shared/services/production/clip_references.dart';
@@ -220,6 +221,13 @@ class _ReferenceRow extends StatelessWidget {
       mode: mode,
       middleFrameIndex: reference.middleFrameIndex,
     );
+    // 图片的「参考图片」文案对用户没有信息量，改显示该图片的标签；未设置标签时只留类型。
+    final tag = reference.tag;
+    final metaLabel =
+        reference.type == 'image' &&
+            reference.role == VideoInputRole.reference_image
+        ? (tag == null ? null : context.t(tag.labelKey))
+        : role;
     final asset = reference.asset;
     final previewable = asset != null && asset.path != null;
     final preview = ClipRRect(
@@ -248,8 +256,13 @@ class _ReferenceRow extends StatelessWidget {
               ),
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: RevericSpacing.xs),
+    return Container(
+      padding: const EdgeInsets.all(RevericSpacing.sm),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(RevericRadius.medium),
+        border: Border.all(color: colors.borderSubtle),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -288,12 +301,15 @@ class _ReferenceRow extends StatelessWidget {
                         ),
                       ],
                     ),
-                    Text(
-                      role,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: typo.uiTiny.copyWith(color: colors.textSecondary),
-                    ),
+                    if (metaLabel != null)
+                      Text(
+                        metaLabel,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: typo.uiTiny.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
                   ],
                 ),
               ],
@@ -325,7 +341,7 @@ class _ReferenceDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: RevericSpacing.xs),
+      padding: const EdgeInsets.symmetric(vertical: RevericSpacing.xxs),
       child: SizedBox(
         height: 1,
         width: double.infinity,

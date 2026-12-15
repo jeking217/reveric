@@ -204,6 +204,8 @@ extension _LeftSidebarSections on _LeftSidebarState {
           label: context.t(tag.labelKey),
           count: counts[tag] ?? 0,
           selected: selected == tag,
+          compact: true,
+          height: 24,
           onTap: () {
             final controller = ref.read(
               assetMediaTagFilterProvider(novelId).notifier,

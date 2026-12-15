@@ -13,6 +13,9 @@ import '../theme/theme.dart';
 /// 外部再压高度时，按差值把文字上移回视觉中心。
 const double _compactChipHeight = 30;
 
+/// [compact] 模式左右内边距收窄，保证侧栏一行能排下四个带计数的类型标签。
+const double _compactChipLabelPaddingH = 3;
+
 /// 列表筛选 chip，支持无计数标签；选中态沿用 accent 实色。
 ///
 /// [compact] 用于侧栏这类密度较高的面板：压缩上下内边距与点击密度，
@@ -76,7 +79,7 @@ class RevericFilterChip extends StatelessWidget {
       ),
       padding: EdgeInsets.symmetric(vertical: compact ? 0 : RevericSpacing.xxs),
       labelPadding: EdgeInsets.symmetric(
-        horizontal: compact ? RevericSpacing.xs : RevericSpacing.sm,
+        horizontal: compact ? _compactChipLabelPaddingH : RevericSpacing.sm,
       ),
       materialTapTargetSize: mobile
           ? MaterialTapTargetSize.padded
