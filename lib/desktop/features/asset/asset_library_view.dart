@@ -911,6 +911,8 @@ class AssetLibraryView extends HookConsumerWidget {
                 AssetDetailPanel(
                   library: library,
                   asset: selectedAsset,
+                  workId:
+                      selectedAsset.novelId ?? (isGlobal ? null : fixedNovelId),
                   sourceLabel: sourceLabelFor(selectedAsset),
                   busy: busy.value,
                   onClose: () {

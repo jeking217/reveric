@@ -47,6 +47,11 @@ final _log = AppLogger.forModule('MediaPreview');
 /// 上下两栏才不会一宽一窄。
 const mediaPreviewDetailWidth = 340.0;
 
+/// 媒体与详情面板之间的窄栏宽度（制作预览用来列引用素材）。
+///
+/// 窗口总宽保持不变：这栏从左边的舞台里让出同等宽度，视频等比缩窄居中。
+const mediaPreviewReferencesWidth = 188.0;
+
 /// 媒体下方的控制条与快捷键提示约占这么高，详情面板按它跟媒体列等高。
 const _controlsGutter = 56.0;
 
@@ -67,6 +72,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
     required AssetRow asset,
     required this.pathResolver,
     this.clipboard,
+    this.aside,
     this.detail,
     this.footer,
     this.onPrevious,
@@ -90,6 +96,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
     this.autoplay = false,
     this.temporary = false,
     this.clipboard,
+    this.aside,
     this.detail,
     this.footer,
     this.onPrevious,
@@ -109,6 +116,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
     required this.name,
     required this.pathResolver,
     required this.placeholder,
+    this.aside,
     this.detail,
     this.footer,
     this.onPrevious,
@@ -143,6 +151,9 @@ class MediaPreviewDialog extends HookConsumerWidget {
   /// 没有可读媒体时的画面槽（分镜还没生成结果）：有它就不碰播放器，
   /// 也不去解析空路径，原样画进媒体区，窗口其余部分不受影响。
   final Widget? placeholder;
+
+  /// 媒体与详情面板之间的窄栏（制作预览用来列引用素材）；为 null 时不占位。
+  final Widget? aside;
 
   /// 媒体右侧的详情面板（制作片段用来改提示词、看台词）；为 null 时只显示媒体。
   final Widget? detail;
@@ -279,9 +290,13 @@ class MediaPreviewDialog extends HookConsumerWidget {
         16 / 9;
     final screen = MediaQuery.sizeOf(context);
     // 详情面板占右侧固定宽度，媒体可用宽度相应让出，窄窗口下先保媒体比例。
+    // 中间窄栏（引用素材）从舞台里让出同等宽度：窗口总宽不变，视频等比缩窄居中。
     final detailGutter = detail == null
         ? 0.0
         : mediaPreviewDetailWidth + RevericSpacing.lg;
+    final asideGutter = aside == null
+        ? 0.0
+        : mediaPreviewReferencesWidth + RevericSpacing.lg;
     final maxWidth = math.min(
       RevericSizes.mediaPreviewMaxWidth,
       screen.width * 0.8 - detailGutter,
@@ -322,7 +337,8 @@ class MediaPreviewDialog extends HookConsumerWidget {
         : RevericSizes.dialogWidth;
     var stageWidth = math.max(mediaWidth, RevericSizes.dialogWidth);
     if (fixedStage) {
-      stageWidth = referenceWidth;
+      // 中间窄栏从舞台上让出宽度，窗口总宽保持按 16:9 参考舞台算出的那一套。
+      stageWidth = math.max(0.0, referenceWidth - asideGutter);
       // 视频下面还有一行播放控制条，画面让出这块；其他类型没有控制条，
       // 这块高度直接给画面，左侧预览区才和右侧面板一样高。
       final pictureExtent = isVideo
@@ -394,7 +410,7 @@ class MediaPreviewDialog extends HookConsumerWidget {
           );
     final dialog = Dialog(
       child: SizedBox(
-        width: stageWidth + RevericSpacing.x2l * 2 + detailGutter,
+        width: stageWidth + RevericSpacing.x2l * 2 + detailGutter + asideGutter,
         child: DialogFeedback.intrinsic(
           builder: (context) {
             Future<void> copy() async {
@@ -664,6 +680,24 @@ class MediaPreviewDialog extends HookConsumerWidget {
                 ],
               ],
             );
+            // 详情面板（以及中间窄栏）与媒体列等高：内容超出就在面板内部滚动。
+            // 音频画面矮，面板单独给到可读高度，不跟着画面一起压扁；
+            // 有底部面板时再按窗口剩余高度封顶，整窗不出现滚动条。
+            final panelHeight = footer == null
+                ? math.max(
+                    mediaColumnExtent,
+                    math.min(_detailMinHeight, screen.height * 0.55),
+                  )
+                : math.min(
+                    math.max(
+                      mediaColumnExtent,
+                      math.min(_detailMinHeight, screen.height * 0.55),
+                    ),
+                    math.max(
+                      260.0,
+                      availableHeight - _chromeExtent - footerExtent,
+                    ),
+                  );
             final content = Padding(
               padding: const EdgeInsets.fromLTRB(
                 RevericSpacing.x2l,
@@ -684,35 +718,18 @@ class MediaPreviewDialog extends HookConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(child: mediaColumn),
+                        if (aside case final asidePanel?) ...[
+                          const SizedBox(width: RevericSpacing.lg),
+                          SizedBox(
+                            width: mediaPreviewReferencesWidth,
+                            height: panelHeight,
+                            child: asidePanel,
+                          ),
+                        ],
                         const SizedBox(width: RevericSpacing.lg),
-                        // 详情面板与媒体列等高：内容超出就在面板内部滚动。
-                        // 音频画面矮，面板单独给到可读高度，不跟着画面一起压扁；
-                        // 有底部面板时再按窗口剩余高度封顶，整窗不出现滚动条。
                         SizedBox(
                           width: mediaPreviewDetailWidth,
-                          height: footer == null
-                              ? math.max(
-                                  mediaColumnExtent,
-                                  math.min(
-                                    _detailMinHeight,
-                                    screen.height * 0.55,
-                                  ),
-                                )
-                              : math.min(
-                                  math.max(
-                                    mediaColumnExtent,
-                                    math.min(
-                                      _detailMinHeight,
-                                      screen.height * 0.55,
-                                    ),
-                                  ),
-                                  math.max(
-                                    260.0,
-                                    availableHeight -
-                                        _chromeExtent -
-                                        footerExtent,
-                                  ),
-                                ),
+                          height: panelHeight,
                           child: detail,
                         ),
                       ],

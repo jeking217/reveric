@@ -164,7 +164,8 @@ class ProductionNodeGrid extends HookWidget {
     final assetsById = {
       for (final asset in assets.data ?? <AssetRow>[]) asset.id: asset,
     };
-    final filter = useState('character');
+    // 列表默认展示分镜；分镜标签排在最前面，其余类别按人物/地点/图鉴/视频/图片/音频排列。
+    final filter = useState('segment');
     // null = 全部场次；只影响「分镜」类别。
     final sceneFilter = useState<String?>(null);
     final lastScene = useRef(selectedSceneId);
@@ -236,13 +237,13 @@ class ProductionNodeGrid extends HookWidget {
       ));
     }
     final filters = {
+      'segment': LocaleKeys.productionAddSegment,
       'character': LocaleKeys.productionCharacter,
       'location': LocaleKeys.productionLocation,
       'item': LocaleKeys.workspaceSidebarCompendium,
       'video': LocaleKeys.productionVideoTag,
       'image': LocaleKeys.mediaImages,
       'audio': LocaleKeys.mediaAudio,
-      'segment': LocaleKeys.productionAddSegment,
     };
     return Column(
       children: [

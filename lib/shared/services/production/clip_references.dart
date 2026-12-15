@@ -1,0 +1,134 @@
+// 职责: 汇总分镜实际引用的图片 / 语音 / 视频素材，供预览窗口的「引用素材」面板展示。
+// 关联文件:
+//   lib/desktop/features/production/clip_references_panel.dart
+//   lib/shared/services/production/canvas_service.dart
+//   lib/shared/services/production/voices.dart
+//   lib/shared/models/production/input.dart
+// 遵循的 Rules:
+//   .agents/rules/service-naming.md
+//   .agents/rules/error-handling.md
+import 'dart:io';
+
+import '../../database/app_database.dart' show AssetRow;
+import '../../database/novel_content_database.dart';
+import '../../models/video/request.dart';
+import '../storyboard/service.dart';
+import 'canvas_service.dart';
+import 'voices.dart';
+
+/// 预览「引用素材」面板里的一行：分镜实际引用的图片 / 语音 / 视频素材。
+class ProductionClipReference {
+  const ProductionClipReference({
+    required this.assetId,
+    required this.title,
+    required this.type,
+    required this.role,
+    this.middleFrameIndex,
+    this.missing = false,
+  });
+
+  /// 引用的资产；来源节点还没生成结果等情况下可能为 null。
+  final String? assetId;
+
+  /// 素材标题（资产名；取不到时退回来源片段名或资产 id）。
+  final String title;
+
+  /// 素材类型：image / video / audio。
+  final String type;
+
+  /// 在本次生成里的用途（首帧 / 参考图 / 参考音频等）。
+  final VideoInputRole role;
+
+  /// 中间帧在输入里的 1 基序号。
+  final int? middleFrameIndex;
+
+  /// 引用的素材当前不可用（已删除或来源节点尚未生成），面板仍把它列出来。
+  final bool missing;
+}
+
+extension ProductionClipReferences on ProductionCanvasService {
+  /// 按输入顺序列出片段的全部引用素材；角色输入附带的参考语音紧跟在图片后。
+  Future<List<ProductionClipReference>> clipReferences(
+    ProductionClipRow clip,
+  ) async {
+    final references = <ProductionClipReference>[];
+    final inputs = clip.inputs;
+    for (final input in inputs.where((input) => !input.isPrompt)) {
+      AssetRow? asset;
+      try {
+        asset = await inputAsset(input);
+      } on StoryboardException {
+        asset = null;
+      } on FileSystemException {
+        asset = null;
+      }
+      references.add(
+        ProductionClipReference(
+          assetId:
+              asset?.id ??
+              (input.refType == ProductionInputType.asset ? input.refId : null),
+          title: await _referenceTitle(input, asset),
+          type: input.role.kind.name,
+          role: input.role,
+          middleFrameIndex: input.middleFrameIndex(inputs),
+          missing: asset == null,
+        ),
+      );
+      final voiceAssetId = input.voiceAssetId;
+      if (voiceAssetId != null) {
+        references.add(await _voiceReference(input, voiceAssetId));
+      }
+    }
+    return references;
+  }
+
+  /// 素材标题：优先资产名，其次来源片段标题，最后退回引用 id。
+  Future<String> _referenceTitle(ProductionInput input, AssetRow? asset) async {
+    final name = asset?.name.trim() ?? '';
+    if (name.isNotEmpty) {
+      return name;
+    }
+    if (input.refType == ProductionInputType.node) {
+      final node = await db.canvasDao.getNodeById(input.refId);
+      final clip = node?.clipId == null
+          ? null
+          : await shots.getShot(node!.clipId!);
+      final title = clip?.title.trim() ?? '';
+      if (title.isNotEmpty) {
+        return title;
+      }
+    }
+    return input.refId;
+  }
+
+  /// 角色参考语音：标题是「角色名 · 音色名」，取不到时退回音频资产名。
+  Future<ProductionClipReference> _voiceReference(
+    ProductionInput input,
+    String voiceAssetId,
+  ) async {
+    String? title;
+    try {
+      final character = await inputCharacter(input);
+      final voice = (character?.voices ?? const <CharacterVoice>[])
+          .where((voice) => voice.assetId == voiceAssetId)
+          .firstOrNull;
+      final asset = await library.database.assetDao.getAsset(voiceAssetId);
+      final voiceName = voice != null && voice.name.isNotEmpty
+          ? voice.name
+          : asset?.name;
+      title = character == null || voiceName == null || voiceName.isEmpty
+          ? voiceName
+          : '${character.name} · $voiceName';
+    } on StoryboardException {
+      title = null;
+    }
+    final trimmed = title?.trim() ?? '';
+    return ProductionClipReference(
+      assetId: voiceAssetId,
+      title: trimmed.isEmpty ? voiceAssetId : trimmed,
+      type: 'audio',
+      role: VideoInputRole.reference_audio,
+      missing: title == null,
+    );
+  }
+}

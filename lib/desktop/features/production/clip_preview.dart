@@ -2,6 +2,7 @@
 // 关联文件:
 //   lib/desktop/features/production/grid/card.dart
 //   lib/desktop/features/production/clip_preview_panel.dart
+//   lib/desktop/features/production/clip_references_panel.dart
 //   lib/desktop/features/production/clip_issue_panel.dart
 //   lib/desktop/features/production/clip_version_panel.dart
 //   lib/desktop/features/asset/media_preview.dart
@@ -21,6 +22,7 @@ import '../../../shared/services/production/canvas_service.dart';
 import '../asset/media_preview.dart';
 import 'clip_issue_panel.dart';
 import 'clip_preview_panel.dart';
+import 'clip_references_panel.dart';
 import 'clip_version_panel.dart';
 import 'support.dart' show productionRun;
 import 'upload.dart' show pickProductionResult, uploadProductionResult;
@@ -277,6 +279,11 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
           node: target.node,
           clip: clip,
         );
+        // 媒体与详情面板之间的「引用素材」窄栏：窗口总宽不变，舞台让出这一栏。
+        final referencesPanel = ProductionClipReferencesPanel(
+          service: widget.service,
+          clip: clip,
+        );
         final footer = Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -317,6 +324,7 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
               service: widget.service,
               node: target.node,
             ),
+            aside: referencesPanel,
             detail: detail,
             footer: footer,
             showNavigation: true,
@@ -339,6 +347,7 @@ class _ClipPreviewFlowState extends State<_ClipPreviewFlow> {
             }
           },
           pathResolver: widget.service.library,
+          aside: referencesPanel,
           detail: detail,
           footer: footer,
           showNavigation: true,

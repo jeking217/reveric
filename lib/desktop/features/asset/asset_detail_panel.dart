@@ -28,6 +28,7 @@ import '../../../shared/models/production/builtin_voices.dart';
 import '../../../shared/services/production/library_service.dart';
 import '../../../shared/theme/theme.dart';
 import '../../../shared/widgets/app_background.dart';
+import 'asset_attributes_editor.dart';
 import 'asset_library_card.dart';
 
 class AssetDetailPanel extends ConsumerWidget {
@@ -46,10 +47,14 @@ class AssetDetailPanel extends ConsumerWidget {
     this.onShareGlobal,
     this.onOpenWork,
     this.onAddToCanvas,
+    this.workId,
   });
 
   final MediaLibraryService library;
   final AssetRow asset;
+
+  /// 列出「使用剧集」时采用的作品：资产归属作品优先，共享资产用当前作品。
+  final String? workId;
   final String sourceLabel;
   final bool busy;
   final VoidCallback onClose;
@@ -293,6 +298,21 @@ class AssetDetailPanel extends ConsumerWidget {
                     ),
                   ],
                   const SizedBox(height: RevericSpacing.lg),
+                  if (asset.type == 'image' && !asset.isProtectedBuiltin) ...[
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: colors.borderSubtle,
+                    ),
+                    const SizedBox(height: RevericSpacing.md),
+                    AssetAttributesEditor(
+                      key: ValueKey('asset_attributes_${asset.id}'),
+                      library: library,
+                      asset: asset,
+                      workId: workId,
+                    ),
+                    const SizedBox(height: RevericSpacing.md),
+                  ],
                   Divider(height: 1, thickness: 1, color: colors.borderSubtle),
                   const SizedBox(height: RevericSpacing.md),
                   _MetaRow(

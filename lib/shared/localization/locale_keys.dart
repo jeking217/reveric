@@ -543,6 +543,20 @@ abstract final class LocaleKeys {
       'screenplay.production.previewNoResult';
   static const productionPreviewNoResultHint =
       'screenplay.production.previewNoResultHint';
+  static const productionPreviewReferences =
+      'screenplay.production.previewReferences';
+  static const productionPreviewReferenceTitle =
+      'screenplay.production.previewReferenceTitle';
+  static const productionPreviewReferenceRole =
+      'screenplay.production.previewReferenceRole';
+  static const productionPreviewReferenceEmpty =
+      'screenplay.production.previewReferenceEmpty';
+  static const productionPreviewReferenceTypeImage =
+      'screenplay.production.previewReferenceTypeImage';
+  static const productionPreviewReferenceTypeAudio =
+      'screenplay.production.previewReferenceTypeAudio';
+  static const productionPreviewReferenceTypeVideo =
+      'screenplay.production.previewReferenceTypeVideo';
   static const productionPreviewDialogue =
       'screenplay.production.previewDialogue';
   static const productionPreviewDialogueScene =
@@ -2675,6 +2689,16 @@ abstract final class LocaleKeys {
   static const assetLibraryEmpty = 'assets.library_empty';
   static const assetLibraryEmptyHint = 'assets.library_empty_hint';
   static const assetLibraryWorkDeleted = 'assets.library_work_deleted';
+  static const assetAttributeTag = 'assets.attribute_tag';
+  static const assetAttributeTagSkill = 'assets.attribute_tag_skill';
+  static const assetAttributeTagAppearance = 'assets.attribute_tag_appearance';
+  static const assetAttributeTagCreature = 'assets.attribute_tag_creature';
+  static const assetAttributeTagProp = 'assets.attribute_tag_prop';
+  static const assetAttributeTagScene = 'assets.attribute_tag_scene';
+  static const assetAttributeEpisodes = 'assets.attribute_episodes';
+  static const assetAttributeEpisodesEmpty = 'assets.attribute_episodes_empty';
+  static const assetAttributeNote = 'assets.attribute_note';
+  static const assetAttributeNoteHint = 'assets.attribute_note_hint';
   // Detail page
   // ── diff ────────────────────────────────────────
   static const diffReviewAppliedCount = 'diff.review_applied_count';

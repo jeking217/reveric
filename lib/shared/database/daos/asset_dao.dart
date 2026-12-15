@@ -8,6 +8,7 @@ import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
 import '../../logger/app_logger.dart';
+import '../../models/production/asset_attributes.dart';
 import '../../models/production/asset_content.dart';
 import '../../models/production/builtin_voices.dart';
 import '../app_database.dart';
@@ -342,6 +343,36 @@ class AssetDao extends DatabaseAccessor<AppDatabase> with _$AssetDaoMixin {
     } catch (error, stack) {
       _log.error(
         '[DB] assets UPDATE favorite id=$id',
+        error: error,
+        stackTrace: stack,
+      );
+      rethrow;
+    }
+  }
+
+  /// 合并写入图片素材的附加属性（标签 / 使用剧集 / 备注），保留元数据里的其它键。
+  Future<void> setAttributes(String id, AssetAttributes attributes) async {
+    final current = await getAsset(id);
+    if (current == null) {
+      throw StateError('Asset does not exist: $id');
+    }
+    final metadata = {
+      ...?current.metadataJson,
+      AssetAttributes.metadataKey: attributes.toJson(),
+    };
+    try {
+      await (update(assets)..where(
+            (t) => t.id.equals(id) & t.deletedAt.equals(notDeletedSentinel),
+          ))
+          .write(
+            AssetsCompanion(
+              metadataJson: Value(metadata),
+              updatedAt: Value(DateTime.now()),
+            ),
+          );
+    } catch (error, stack) {
+      _log.error(
+        '[DB] assets UPDATE attributes id=$id',
         error: error,
         stackTrace: stack,
       );
