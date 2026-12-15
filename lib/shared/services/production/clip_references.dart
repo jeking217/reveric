@@ -12,6 +12,7 @@ import 'dart:io';
 import '../../database/app_database.dart' show AssetRow;
 import '../../database/novel_content_database.dart';
 import '../../models/production/asset_attributes.dart';
+import '../../models/storyboard/prompt.dart';
 import '../../models/video/request.dart';
 import '../storyboard/service.dart';
 import 'canvas_service.dart';
@@ -61,6 +62,7 @@ extension ProductionClipReferences on ProductionCanvasService {
     ProductionClipRow clip,
   ) async {
     final references = <ProductionClipReference>[];
+    final promptLabels = _promptReferenceLabels(clip.prompt);
     final inputs = clip.inputs;
     for (final input in inputs.where((input) => !input.isPrompt)) {
       AssetRow? asset;
@@ -76,7 +78,11 @@ extension ProductionClipReferences on ProductionCanvasService {
           assetId:
               asset?.id ??
               (input.refType == ProductionInputType.asset ? input.refId : null),
-          title: await _referenceTitle(input, asset),
+          title: await _referenceTitle(
+            input,
+            asset,
+            promptLabel: promptLabels[input.id],
+          ),
           type: input.role.kind.name,
           role: input.role,
           middleFrameIndex: input.middleFrameIndex(inputs),
@@ -93,8 +99,32 @@ extension ProductionClipReferences on ProductionCanvasService {
     return references;
   }
 
-  /// 素材标题：优先资产名，其次来源片段标题，最后退回引用 id。
-  Future<String> _referenceTitle(ProductionInput input, AssetRow? asset) async {
+  /// 提示词里该输入对应的引用标签（用户看到的 @名称），与预览面板标题保持一致。
+  Map<String, String> _promptReferenceLabels(String source) {
+    final labels = <String, String>{};
+    try {
+      for (final part in StoryboardPrompt.parse(source).references) {
+        final label = part.label?.trim() ?? '';
+        if (label.isNotEmpty) {
+          labels[part.identity] = label;
+        }
+      }
+    } on FormatException {
+      // 提示词里可能还留着不完整的标签；解析失败时按资产名 / 来源名兜底。
+    }
+    return labels;
+  }
+
+  /// 素材标题：优先提示词里的引用标签，其次资产名、来源片段标题，最后退回引用 id。
+  Future<String> _referenceTitle(
+    ProductionInput input,
+    AssetRow? asset, {
+    String? promptLabel,
+  }) async {
+    final label = promptLabel?.trim() ?? '';
+    if (label.isNotEmpty) {
+      return label;
+    }
     final name = asset?.name.trim() ?? '';
     if (name.isNotEmpty) {
       return name;

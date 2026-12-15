@@ -460,10 +460,10 @@ class _EpisodeChip extends StatelessWidget {
   }
 }
 
-// 剧集标签尽量紧凑：小内边距配小间距，一行能放更多集号。
-const double _episodeChipPadH = RevericSpacing.xxs;
+// 剧集标签：左右内边距留出呼吸感，标签之间间距收紧，整体更紧凑。
+const double _episodeChipPadH = RevericSpacing.xs;
 const double _episodeChipPadV = 2;
-const double _episodeChipGap = RevericSpacing.xxs;
+const double _episodeChipGap = 2;
 const double _episodeChipBorderWidth = 1;
 const int _episodeCollapsedLines = 3;
 const String _episodeEllipsis = '…';

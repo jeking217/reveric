@@ -92,6 +92,7 @@ class AssetLibraryView extends HookConsumerWidget {
     this.fixedNovelId,
     this.compact = false,
     this.showHeader = true,
+    this.lockedType,
     this.headerGestureExclusionKey,
     this.headerTrailingInset = 0,
     this.pageSize = 60,
@@ -108,6 +109,9 @@ class AssetLibraryView extends HookConsumerWidget {
 
   /// 是否显示顶栏（首页和独立区域显示；嵌套在自带面包屑的区域里也可保留精简工具条）。
   final bool showHeader;
+
+  /// 锁定媒体类型（如「图鉴」只看图片）：筛选项隐藏类型 chip，清空筛选时仍保持该类型。
+  final String? lockedType;
   final GlobalKey? headerGestureExclusionKey;
   final double headerTrailingInset;
   final int pageSize;
@@ -127,7 +131,14 @@ class AssetLibraryView extends HookConsumerWidget {
     final isGlobal = fixedNovelId == null;
     final globalScope = useState<String>(_globalScopeAll);
     final workScope = useState<_WorkScopeMode>(_WorkScopeMode.current);
-    final typeFilter = useState<String?>(null);
+    final typeFilter = useState<String?>(lockedType);
+    // 资产库与图鉴共用同一挂载位置切换时，类型锁定值可能变化；跟着重置。
+    useEffect(() {
+      if (typeFilter.value != lockedType) {
+        typeFilter.value = lockedType;
+      }
+      return null;
+    }, [lockedType]);
     final statusFilter = useState(
       isGlobal ? _StatusFilter.inLibrary : _StatusFilter.all,
     );
@@ -263,7 +274,7 @@ class AssetLibraryView extends HookConsumerWidget {
               items.where((a) => a.id == selectedId.value).firstOrNull;
     final filtersActive =
         search.query.isNotEmpty ||
-        typeFilter.value != null ||
+        (lockedType == null && typeFilter.value != null) ||
         mediaTagFilter != null ||
         statusFilter.value != _StatusFilter.all;
 
@@ -682,18 +693,20 @@ class AssetLibraryView extends HookConsumerWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         buildScopeControl(),
-        for (final (type, label) in [
-          (null, LocaleKeys.assetLibraryFilterAll),
-          ('video', LocaleKeys.mediaVideos),
-          ('image', LocaleKeys.mediaImages),
-          ('audio', LocaleKeys.mediaAudio),
-        ])
-          RevericFilterChip(
-            label: context.t(label),
-            selected: typeFilter.value == type,
-            onTap: () => typeFilter.value = type,
-          ),
-        Container(width: 1, height: 18, color: colors.borderSubtle),
+        if (lockedType == null) ...[
+          for (final (type, label) in [
+            (null, LocaleKeys.assetLibraryFilterAll),
+            ('video', LocaleKeys.mediaVideos),
+            ('image', LocaleKeys.mediaImages),
+            ('audio', LocaleKeys.mediaAudio),
+          ])
+            RevericFilterChip(
+              label: context.t(label),
+              selected: typeFilter.value == type,
+              onTap: () => typeFilter.value = type,
+            ),
+          Container(width: 1, height: 18, color: colors.borderSubtle),
+        ],
         RevericFilterChip(
           label: context.t(LocaleKeys.assetLibraryFilterInLibrary),
           selected: statusFilter.value == _StatusFilter.inLibrary,
@@ -765,7 +778,7 @@ class AssetLibraryView extends HookConsumerWidget {
               label: context.t(LocaleKeys.libraryClearFilters),
               size: RevericButtonSize.compact,
               onPressed: () {
-                typeFilter.value = null;
+                typeFilter.value = lockedType;
                 statusFilter.value = _StatusFilter.all;
                 if (tagFilterEnabled) {
                   ref

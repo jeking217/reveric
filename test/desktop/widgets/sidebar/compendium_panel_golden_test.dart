@@ -43,7 +43,7 @@ void main() {
 
   setUp(() => rootBundle.clear());
 
-  testWidgets('图鉴：分组展示、类型筛选与分组折叠', (tester) async {
+  testWidgets('图鉴：中栏展示图片标签快捷筛选', (tester) async {
     tester.view.physicalSize = const Size(460, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -58,34 +58,17 @@ void main() {
     await tester.pumpWidget(_wrapSidebar(database));
     await tester.pumpAndSettle();
 
-    // 四类分组默认全部折叠：合计可达上千条，一进来就铺开没法用。
-    expect(find.text('势力'), findsOneWidget);
-    expect(find.text('生物'), findsOneWidget);
-    expect(find.text('物品'), findsOneWidget);
-    expect(find.text('技能'), findsOneWidget);
+    // 图鉴中栏固定为图片标签筛选，不再显示旧的实体分组列表。
+    expect(find.byType(LeftSidebar), findsOneWidget);
+    expect(find.text('图鉴'), findsWidgets);
+    expect(find.text('全部 0'), findsOneWidget);
+    expect(find.text('技能 0'), findsOneWidget);
+    expect(find.text('形象 0'), findsOneWidget);
+    expect(find.text('生物 0'), findsOneWidget);
+    expect(find.text('道具 0'), findsOneWidget);
+    expect(find.text('场景 0'), findsOneWidget);
+    expect(find.text('势力 0'), findsNothing);
     expect(find.text('炎盟'), findsNothing);
-    expect(find.text('火蟒兽'), findsNothing);
-
-    await expectLater(
-      find.byType(LeftSidebar),
-      matchesGoldenFile('goldens/compendium_panel.png'),
-    );
-
-    // 点分组标题展开，只影响该分组。
-    await tester.tap(find.text('势力'));
-    await tester.pumpAndSettle();
-    expect(find.text('炎盟'), findsOneWidget);
-    expect(find.text('魂殿'), findsOneWidget);
-    expect(find.text('火蟒兽'), findsNothing);
-
-    // 类型 chip 过滤到具体类型时自动展开该组，否则面板看着是空的。
-    // chip 文案是「标签 计数」，与同名的分组标题行区分开。
-    await tester.tap(find.text('生物 1'));
-    await tester.pumpAndSettle();
-    expect(find.text('火蟒兽'), findsOneWidget);
-    expect(find.text('炎盟'), findsNothing);
-    expect(find.text('玄重尺'), findsNothing);
-    expect(find.text('焚决'), findsNothing);
   });
 }
 

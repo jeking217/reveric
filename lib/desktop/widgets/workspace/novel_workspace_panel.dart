@@ -644,32 +644,15 @@ class NovelWorkspacePanel extends ConsumerWidget {
         );
       case NovelWorkspaceSection.characters:
         return _buildCharacterEditor(context);
+      // 图鉴页面统一展示资产库里的图片素材，由左侧图片标签筛选过滤。
       case NovelWorkspaceSection.skills:
-        return _buildSimpleEntryEditor(
-          context,
-          title: context.t(LocaleKeys.workspaceSkills),
-          description: context.t(LocaleKeys.workspaceSkillsHint),
-          nameType: NameType.skill,
-        );
       case NovelWorkspaceSection.items:
-        return _buildSimpleEntryEditor(
-          context,
-          title: context.t(LocaleKeys.workspaceItems),
-          description: context.t(LocaleKeys.workspaceItemsHint),
-          nameType: NameType.item,
-        );
       case NovelWorkspaceSection.factions:
-        return _buildSimpleEntryEditor(
-          context,
-          title: context.t(LocaleKeys.workspaceFactions),
-          description: context.t(LocaleKeys.workspaceFactionsHint),
-        );
       case NovelWorkspaceSection.creatures:
-        return _buildSimpleEntryEditor(
-          context,
-          title: context.t(LocaleKeys.workspaceCreatures),
-          description: context.t(LocaleKeys.workspaceCreaturesHint),
-          nameType: NameType.creature,
+        return AssetLibraryView(
+          fixedNovelId: novel.id,
+          showHeader: false,
+          lockedType: 'image',
         );
       case NovelWorkspaceSection.foreshadowings:
         return _buildForeshadowingEditor(context);

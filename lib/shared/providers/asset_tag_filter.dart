@@ -9,6 +9,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../database/daos/asset_dao.dart';
 import '../models/production/asset_attributes.dart';
 import 'novel_providers.dart';
 
@@ -22,3 +23,11 @@ final assetMediaTagCountsProvider = StreamProvider.autoDispose
       (ref, novelId) =>
           ref.watch(appDatabaseProvider).assetDao.watchImageTagCounts(novelId),
     );
+
+/// 指定作品下全部图片素材数量（含未标记标签的图片），供「全部」筛选计数。
+final assetImageCountProvider = StreamProvider.autoDispose.family<int, String>(
+  (ref, novelId) => ref
+      .watch(appDatabaseProvider)
+      .assetDao
+      .watchAssetCount(AssetQueryFilter(novelId: novelId, type: 'image')),
+);

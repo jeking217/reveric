@@ -8,6 +8,9 @@
 //   assets/translations/zh-CN/workspace.json
 part of 'sidebar.dart';
 
+/// 资产库 / 图鉴中栏标签 chip 高度：窄栏下一行排四个类型标签。
+const double _assetTagChipHeight = 24;
+
 class _DocumentTreeRow {
   const _DocumentTreeRow({
     required this.document,
@@ -80,6 +83,20 @@ extension _LeftSidebarSections on _LeftSidebarState {
         if (_activeAgentItem != null) {
           return _buildAgentList(context, _activeAgentItem!);
         }
+        // 资产库与图鉴都直接展示图片素材库，左侧固定为图片标签筛选，
+        // 不再跟随上一次访问的内容分区（否则切页时会残留其它页面的中栏）。
+        if (widget.selection.section == NovelWorkspaceSection.media_assets) {
+          return _buildAssetTagFilterPanel(
+            context,
+            title: context.t(LocaleKeys.assetLibraryTitle),
+          );
+        }
+        if (isCompendiumSection(widget.selection.section)) {
+          return _buildAssetTagFilterPanel(
+            context,
+            title: context.t(LocaleKeys.workspaceSidebarCompendium),
+          );
+        }
         return _buildSectionPanel(context, _displayedContentSection);
     }
   }
@@ -128,9 +145,6 @@ extension _LeftSidebarSections on _LeftSidebarState {
               : () => unawaited(widget.onImportDocument!(section, null)),
         );
       case NovelWorkspaceSection.entity_graph:
-        // 媒体资产页复用这份中栏时，第二行 chip 换成图片标签快捷筛选。
-        final showingMediaAssets =
-            widget.selection.section == NovelWorkspaceSection.media_assets;
         return EntityListSection(
           characters: widget.characterProfiles,
           factions: widget.factionEntries,
@@ -141,9 +155,6 @@ extension _LeftSidebarSections on _LeftSidebarState {
               ? widget.selection.itemId
               : null,
           databasePath: widget.databasePath,
-          secondaryFilterChips: showingMediaAssets
-              ? _buildAssetTagFilterChips(context)
-              : null,
           onEntitySelected: (entityKey) {
             final nextKey =
                 widget.selection.section == section &&
@@ -191,29 +202,89 @@ extension _LeftSidebarSections on _LeftSidebarState {
     }
   }
 
-  /// 媒体资产页左侧的图片标签快捷筛选：点选过滤右侧资产库，再点一次取消。
-  List<Widget> _buildAssetTagFilterChips(BuildContext context) {
+  /// 资产库 / 图鉴中栏：图片标签快捷筛选，点选过滤右侧素材网格，再点一次取消。
+  Widget _buildAssetTagFilterPanel(
+    BuildContext context, {
+    required String title,
+  }) {
+    final colors = RevericTheme.colorsOf(context);
+    final typo = RevericTheme.typographyOf(context);
     final novelId = widget.currentNovelId;
     final selected = ref.watch(assetMediaTagFilterProvider(novelId));
     final counts =
         ref.watch(assetMediaTagCountsProvider(novelId)).asData?.value ??
         const <AssetMediaTag, int>{};
-    return [
-      for (final tag in AssetMediaTag.values)
-        RevericFilterChip(
-          label: context.t(tag.labelKey),
-          count: counts[tag] ?? 0,
-          selected: selected == tag,
-          compact: true,
-          height: 24,
-          onTap: () {
-            final controller = ref.read(
-              assetMediaTagFilterProvider(novelId).notifier,
-            );
-            controller.state = controller.state == tag ? null : tag;
-          },
+    final total =
+        ref.watch(assetImageCountProvider(novelId)).asData?.value ??
+        counts.values.fold<int>(0, (sum, count) => sum + count);
+
+    void toggle(AssetMediaTag? tag) {
+      final controller = ref.read(
+        assetMediaTagFilterProvider(novelId).notifier,
+      );
+      if (tag == null) {
+        controller.state = null;
+      } else {
+        controller.state = controller.state == tag ? null : tag;
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(
+            left: RevericSpacing.x2l,
+            right: RevericSpacing.sm,
+            top: RevericSpacing.xs,
+            bottom: RevericSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: typo.uiSmallSemibold.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
+              Text(
+                '$total',
+                style: typo.uiTiny.copyWith(color: colors.textSubtle),
+              ),
+              const SizedBox(width: RevericSpacing.sm),
+            ],
+          ),
         ),
-    ];
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: RevericSpacing.x2l),
+          child: Wrap(
+            spacing: RevericSpacing.xxs,
+            runSpacing: RevericSpacing.xxs,
+            children: [
+              RevericFilterChip(
+                label: context.t(LocaleKeys.commonFilterAll),
+                count: total,
+                selected: selected == null,
+                compact: true,
+                height: _assetTagChipHeight,
+                onTap: () => toggle(null),
+              ),
+              for (final tag in AssetMediaTag.values)
+                RevericFilterChip(
+                  label: context.t(tag.labelKey),
+                  count: counts[tag] ?? 0,
+                  selected: selected == tag,
+                  compact: true,
+                  height: _assetTagChipHeight,
+                  onTap: () => toggle(tag),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   /// 剧本中栏 — 季 / 集 / 场次树。树本身住在 feature 目录，这里只做挂载，

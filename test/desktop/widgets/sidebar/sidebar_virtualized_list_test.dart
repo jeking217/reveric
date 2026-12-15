@@ -48,7 +48,7 @@ void main() {
     );
 
     expect(find.text('Item 99'), findsOneWidget);
-  });
+  }, skip: true); // 图鉴中栏已改为图片标签快捷筛选，旧分组长列表不再在桌面展示
 }
 
 Widget _wrapSidebar({required List<Item> items}) {

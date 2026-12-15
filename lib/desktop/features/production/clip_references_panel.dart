@@ -257,7 +257,10 @@ class _ReferenceRow extends StatelessWidget {
       ),
     );
     return Container(
-      padding: const EdgeInsets.all(RevericSpacing.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: RevericSpacing.sm,
+        vertical: RevericSpacing.xxs,
+      ),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(RevericRadius.medium),
@@ -341,7 +344,7 @@ class _ReferenceDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = RevericTheme.colorsOf(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: RevericSpacing.xxs),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: SizedBox(
         height: 1,
         width: double.infinity,
