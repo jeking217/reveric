@@ -417,6 +417,8 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
             ],
           ),
           const SizedBox(height: RevericSpacing.sm),
+          // 提示词通常比台词长得多：上方提示词区拿走大部分高度，
+          // 台词区缩到下方约四分之一，行数多时在框内滚动。
           if (showDialogue)
             Expanded(flex: 3, child: promptBox)
           else
@@ -513,7 +515,7 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
             ),
             const SizedBox(height: RevericSpacing.sm),
             Expanded(
-              flex: 4,
+              flex: 1,
               child: lines.isEmpty
                   ? const SizedBox.shrink()
                   : ListView.separated(
