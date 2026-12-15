@@ -18,11 +18,15 @@ class RevericIconButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onPressed,
+    this.color,
   });
 
   final String icon;
   final String tooltip;
   final VoidCallback? onPressed;
+
+  /// 可选前景色，仅用于选中态这类需要区分状态语义的图标；普通操作不传。
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +40,7 @@ class RevericIconButton extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
+      color: color,
       style: ButtonStyle(
         minimumSize: WidgetStatePropertyAll(Size.square(size)),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,

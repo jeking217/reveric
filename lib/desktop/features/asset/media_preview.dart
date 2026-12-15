@@ -627,9 +627,13 @@ class MediaPreviewDialog extends HookConsumerWidget {
                         const SizedBox(width: RevericSpacing.xs),
                         if (showAutoPlay)
                           RevericIconButton(
+                            // 关闭态细线浅灰退到背景里，开启态换粗体黑字，一眼能分。
                             icon: autoPlayNext
-                                ? RevericIcons.repeat_fill
+                                ? RevericIcons.repeat_bold
                                 : RevericIcons.repeat,
+                            color: autoPlayNext
+                                ? colors.textPrimary
+                                : colors.textSubtle,
                             tooltip: context.t(
                               autoPlayNext
                                   ? LocaleKeys.mediaAutoPlayOff
