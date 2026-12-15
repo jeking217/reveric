@@ -51,6 +51,10 @@ class EntityListSection extends ConsumerStatefulWidget {
     required this.onEntitySelected,
     this.databasePath,
     this.edges,
+    this.showHeader = true,
+    this.showSearch = true,
+    this.showTypeFilter = true,
+    this.showOverview = true,
   });
 
   final List<CharacterProfile> characters;
@@ -67,6 +71,18 @@ class EntityListSection extends ConsumerStatefulWidget {
   /// 全量边数据，驱动底部关系概览环形图。
   /// 若同时传入 [databasePath] 和 [edges]，优先使用 [edges]。
   final List<EntityEdgeData>? edges;
+
+  /// 是否展示标题行；资产库/图鉴中栏已有自己的标题与标签，嵌入时关闭。
+  final bool showHeader;
+
+  /// 是否展示搜索框。
+  final bool showSearch;
+
+  /// 是否展示实体类型筛选 chip 行。
+  final bool showTypeFilter;
+
+  /// 是否展示底部关系概览环形图。
+  final bool showOverview;
 
   @override
   ConsumerState<EntityListSection> createState() => _EntityListSectionState();
@@ -85,109 +101,118 @@ class _EntityListSectionState extends ConsumerState<EntityListSection> {
     final counts = _entityCounts;
     final totalCount = counts.values.fold(0, (sum, count) => sum + count);
 
-    final effectiveEdges =
-        widget.edges ??
-        (widget.databasePath != null
-            ? _watchEdges(context, widget.databasePath!)
-            : const <EntityEdgeData>[]);
+    final effectiveEdges = !widget.showOverview
+        ? const <EntityEdgeData>[]
+        : widget.edges ??
+              (widget.databasePath != null
+                  ? _watchEdges(context, widget.databasePath!)
+                  : const <EntityEdgeData>[]);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(
-            left: RevericSpacing.x2l,
-            right: RevericSpacing.sm,
-            top: RevericSpacing.xs,
-            bottom: RevericSpacing.sm,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  context.t(LocaleKeys.entityGraphViewGraph),
-                  style: typo.uiSmallSemibold.copyWith(
-                    color: colors.textSecondary,
+        if (widget.showHeader)
+          Padding(
+            padding: const EdgeInsets.only(
+              left: RevericSpacing.x2l,
+              right: RevericSpacing.sm,
+              top: RevericSpacing.xs,
+              bottom: RevericSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.t(LocaleKeys.entityGraphViewGraph),
+                    style: typo.uiSmallSemibold.copyWith(
+                      color: colors.textSecondary,
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                '$totalCount',
-                style: typo.uiTiny.copyWith(color: colors.textSubtle),
-              ),
-              const SizedBox(width: RevericSpacing.sm),
-            ],
+                Text(
+                  '$totalCount',
+                  style: typo.uiTiny.copyWith(color: colors.textSubtle),
+                ),
+                const SizedBox(width: RevericSpacing.sm),
+              ],
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: RevericSpacing.x2l),
-          child: RevericDebouncedSearchField(
-            hint: context.t(LocaleKeys.entityGraphSearchPlaceholder),
-            initialQuery: _searchQuery,
-            debounce: _searchDebounceDuration,
-            onDebouncedChanged: _setSearchQuery,
+        if (widget.showSearch)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: RevericSpacing.x2l),
+            child: RevericDebouncedSearchField(
+              hint: context.t(LocaleKeys.entityGraphSearchPlaceholder),
+              initialQuery: _searchQuery,
+              debounce: _searchDebounceDuration,
+              onDebouncedChanged: _setSearchQuery,
+            ),
           ),
-        ),
-        const SizedBox(height: RevericSpacing.sm),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: RevericSpacing.x2l),
-          child: Wrap(
-            spacing: RevericSpacing.xxs,
-            runSpacing: RevericSpacing.xxs,
-            children: [
-              RevericFilterChip(
-                label: context.t(LocaleKeys.entityGraphFilterAll),
-                count: totalCount,
-                selected: _entityTypeFilter == null,
-                compact: true,
-                height: _filterChipHeight,
-                onTap: () => _setFilter(null),
-              ),
-              RevericFilterChip(
-                label: context.t(LocaleKeys.entityTypeCharacter),
-                count: counts[entityTypeCharacter] ?? 0,
-                selected: _entityTypeFilter == entityTypeCharacter,
-                compact: true,
-                height: _filterChipHeight,
-                onTap: () => _setFilter(entityTypeCharacter),
-              ),
-              RevericFilterChip(
-                label: context.t(LocaleKeys.entityTypeFaction),
-                count: counts[entityTypeFaction] ?? 0,
-                selected: _entityTypeFilter == entityTypeFaction,
-                compact: true,
-                height: _filterChipHeight,
-                onTap: () => _setFilter(entityTypeFaction),
-              ),
-              RevericFilterChip(
-                label: context.t(LocaleKeys.entityTypeSkill),
-                count: counts[entityTypeSkill] ?? 0,
-                selected: _entityTypeFilter == entityTypeSkill,
-                compact: true,
-                height: _filterChipHeight,
-                onTap: () => _setFilter(entityTypeSkill),
-              ),
-              RevericFilterChip(
-                label: context.t(LocaleKeys.entityTypeItem),
-                count: counts[entityTypeItem] ?? 0,
-                selected: _entityTypeFilter == entityTypeItem,
-                compact: true,
-                height: _filterChipHeight,
-                onTap: () => _setFilter(entityTypeItem),
-              ),
-              RevericFilterChip(
-                label: context.t(LocaleKeys.entityTypeCreature),
-                count: counts[entityTypeCreature] ?? 0,
-                selected: _entityTypeFilter == entityTypeCreature,
-                compact: true,
-                height: _filterChipHeight,
-                onTap: () => _setFilter(entityTypeCreature),
-              ),
-            ],
+        if (widget.showSearch || widget.showTypeFilter)
+          const SizedBox(height: RevericSpacing.sm),
+        if (widget.showTypeFilter)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: RevericSpacing.x2l),
+            child: Wrap(
+              spacing: RevericSpacing.xxs,
+              runSpacing: RevericSpacing.xxs,
+              children: [
+                RevericFilterChip(
+                  label: context.t(LocaleKeys.entityGraphFilterAll),
+                  count: totalCount,
+                  selected: _entityTypeFilter == null,
+                  compact: true,
+                  height: _filterChipHeight,
+                  onTap: () => _setFilter(null),
+                ),
+                RevericFilterChip(
+                  label: context.t(LocaleKeys.entityTypeCharacter),
+                  count: counts[entityTypeCharacter] ?? 0,
+                  selected: _entityTypeFilter == entityTypeCharacter,
+                  compact: true,
+                  height: _filterChipHeight,
+                  onTap: () => _setFilter(entityTypeCharacter),
+                ),
+                RevericFilterChip(
+                  label: context.t(LocaleKeys.entityTypeFaction),
+                  count: counts[entityTypeFaction] ?? 0,
+                  selected: _entityTypeFilter == entityTypeFaction,
+                  compact: true,
+                  height: _filterChipHeight,
+                  onTap: () => _setFilter(entityTypeFaction),
+                ),
+                RevericFilterChip(
+                  label: context.t(LocaleKeys.entityTypeSkill),
+                  count: counts[entityTypeSkill] ?? 0,
+                  selected: _entityTypeFilter == entityTypeSkill,
+                  compact: true,
+                  height: _filterChipHeight,
+                  onTap: () => _setFilter(entityTypeSkill),
+                ),
+                RevericFilterChip(
+                  label: context.t(LocaleKeys.entityTypeItem),
+                  count: counts[entityTypeItem] ?? 0,
+                  selected: _entityTypeFilter == entityTypeItem,
+                  compact: true,
+                  height: _filterChipHeight,
+                  onTap: () => _setFilter(entityTypeItem),
+                ),
+                RevericFilterChip(
+                  label: context.t(LocaleKeys.entityTypeCreature),
+                  count: counts[entityTypeCreature] ?? 0,
+                  selected: _entityTypeFilter == entityTypeCreature,
+                  compact: true,
+                  height: _filterChipHeight,
+                  onTap: () => _setFilter(entityTypeCreature),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: RevericSpacing.sm),
-        Divider(height: RevericSizes.dividerThickness, color: colors.border),
+        if (widget.showHeader ||
+            widget.showSearch ||
+            widget.showTypeFilter) ...[
+          if (widget.showTypeFilter) const SizedBox(height: RevericSpacing.sm),
+          Divider(height: RevericSizes.dividerThickness, color: colors.border),
+        ],
         Expanded(
           child: ListView(
             padding: const EdgeInsets.only(top: RevericSpacing.sm),

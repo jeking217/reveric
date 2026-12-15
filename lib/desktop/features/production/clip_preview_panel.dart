@@ -360,6 +360,7 @@ class ProductionClipPreviewPanel extends HookConsumerWidget {
             controller: prompt,
             maxLines: null,
             footer: false,
+            lineHeight: 1.45,
             contentPadding: EdgeInsets.zero,
           ),
         ),

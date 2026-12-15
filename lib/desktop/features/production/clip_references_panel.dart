@@ -154,6 +154,7 @@ class ProductionClipReferencesPanel extends HookWidget {
                     itemBuilder: (context, index) => _ReferenceRow(
                       library: service.library,
                       reference: items[index],
+                      index: index,
                       mode: _videoMode(current),
                     ),
                   ),
@@ -183,11 +184,13 @@ class _ReferenceRow extends StatelessWidget {
   const _ReferenceRow({
     required this.library,
     required this.reference,
+    required this.index,
     required this.mode,
   });
 
   final MediaLibraryService library;
   final ProductionClipReference reference;
+  final int index;
   final VideoMode? mode;
 
   Future<void> _openPreview(BuildContext context, AssetRow asset) async {
@@ -273,19 +276,31 @@ class _ReferenceRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Tooltip(
-                  message: reference.title,
-                  waitDuration: const Duration(milliseconds: 600),
-                  child: Text(
-                    reference.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: typo.uiSmall.copyWith(
-                      color: reference.missing
-                          ? colors.textMuted
-                          : colors.textPrimary,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${index + 1}.',
+                      style: typo.uiSmall.copyWith(color: colors.textMuted),
                     ),
-                  ),
+                    const SizedBox(width: RevericSpacing.xxs),
+                    Expanded(
+                      child: Tooltip(
+                        message: reference.title,
+                        waitDuration: const Duration(milliseconds: 600),
+                        child: Text(
+                          reference.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: typo.uiSmall.copyWith(
+                            color: reference.missing
+                                ? colors.textMuted
+                                : colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Wrap(

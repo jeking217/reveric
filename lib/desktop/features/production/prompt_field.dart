@@ -42,6 +42,7 @@ class ProductionPromptField extends StatelessWidget {
     this.hintText,
     this.autofocus = false,
     this.readOnly = false,
+    this.lineHeight,
   });
   final ProductionPromptController controller;
   final VoidCallback? onReference;
@@ -60,6 +61,9 @@ class ProductionPromptField extends StatelessWidget {
   final String? hintText;
   final bool autofocus;
   final bool readOnly;
+
+  /// 正文行高；不传时保留默认（有底栏用字体默认行高，无底栏用 1.75）。
+  final double? lineHeight;
   @override
   Widget build(BuildContext context) {
     Future<void> copy({bool cut = false}) async {
@@ -148,7 +152,7 @@ class ProductionPromptField extends StatelessWidget {
             maxLines: maxLines,
             style: RevericTheme.typographyOf(
               context,
-            ).bodySmall.copyWith(height: footer ? null : 1.75),
+            ).bodySmall.copyWith(height: lineHeight ?? (footer ? null : 1.75)),
             decoration: InputDecoration(
               border: InputBorder.none,
               contentPadding: contentPadding,

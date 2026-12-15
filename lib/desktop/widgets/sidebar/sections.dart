@@ -89,6 +89,7 @@ extension _LeftSidebarSections on _LeftSidebarState {
           return _buildAssetTagFilterPanel(
             context,
             title: context.t(LocaleKeys.assetLibraryTitle),
+            showEntityList: true,
           );
         }
         if (isCompendiumSection(widget.selection.section)) {
@@ -203,9 +204,11 @@ extension _LeftSidebarSections on _LeftSidebarState {
   }
 
   /// 资产库 / 图鉴中栏：图片标签快捷筛选，点选过滤右侧素材网格，再点一次取消。
+  /// 资产库页在标签下方保留实体列表（角色等），图鉴页只保留标签筛选。
   Widget _buildAssetTagFilterPanel(
     BuildContext context, {
     required String title,
+    bool showEntityList = false,
   }) {
     final colors = RevericTheme.colorsOf(context);
     final typo = RevericTheme.typographyOf(context);
@@ -283,6 +286,33 @@ extension _LeftSidebarSections on _LeftSidebarState {
             ],
           ),
         ),
+        if (showEntityList) ...[
+          const SizedBox(height: RevericSpacing.sm),
+          Divider(height: RevericSizes.dividerThickness, color: colors.border),
+          // 资产库左侧标签下方恢复实体列表（角色等）。
+          Expanded(
+            child: EntityListSection(
+              characters: widget.characterProfiles,
+              factions: widget.factionEntries,
+              skills: widget.skillEntries,
+              items: widget.items,
+              creatures: widget.creatureEntries,
+              selectedEntityKey: null,
+              showHeader: false,
+              showSearch: false,
+              showTypeFilter: false,
+              showOverview: false,
+              onEntitySelected: (entityKey) {
+                widget.onSelect(
+                  WorkspaceSelection(
+                    section: NovelWorkspaceSection.entity_graph,
+                    itemId: entityKey,
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ],
     );
   }
